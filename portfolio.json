@@ -2,6 +2,15 @@
  "version": 5,
  "name": "Portfolio Tracker",
  "riskFree": 4.3,
- "account": {"date": "2026-01-01", "amount": 100000},
- "trades": []
+ "account": {
+  "date": "2026-01-01",
+  "amount": 100000
+ },
+ "meta": {},
+ "focus": {},
+ "manual": {},
+ "editId": "bf453798388942ed",
+ "trades": [
+  {"type": "buy", "sym": "CRM", "date": "2026-01-01", "shares": 10, "price": 264.91}
+ ]
 }
