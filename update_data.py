@@ -153,6 +153,8 @@ def apply():
     new = check(text)
     with open("portfolio.json") as f:
         current = json.load(f)
+    if new.get("editId") and new["editId"] == current.get("editId"):
+        return print("These trades are already saved.")  # the run was started again after a problem
     # Refuse a change made on top of an older version, so one device cannot undo another's trades.
     known = [x for x in os.environ.get("BASED_ON", "").split(",") if x]
     if rev() not in known and (current.get("editId") or "-") not in known:
