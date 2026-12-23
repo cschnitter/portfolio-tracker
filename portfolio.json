@@ -1,0 +1,7 @@
+{
+ "version": 5,
+ "name": "Portfolio Tracker",
+ "riskFree": 4.3,
+ "account": {"date": "2026-01-01", "amount": 100000},
+ "trades": []
+}
