@@ -70,7 +70,7 @@ main { padding: 26px 30px 56px; max-width: 1240px; width: 100%; }
 .hero .stats { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
 .stat { background: #ffffff1a; border-radius: 9px; padding: 6px 12px; } .stat span { display: block; font-size: .8125rem; color: #D3DED4; } .stat b { font-weight: 650; }
 .hero svg.spark { height: 96px; position: relative; } .hero .q { background: #ffffff22; border-color: transparent; color: #fff; }
-.hero button.link { color: #DCEBC2; padding-left: 0; } .hero h2 { font-size: 1.45rem; line-height: 1.25; letter-spacing: -.01em; }
+
 svg.spark { display: block; width: 100%; overflow: visible; }
 .seg { display: inline-flex; background: #E7EBE2; border-radius: 9px; padding: 3px; }
 .seg button { border: 0; background: none; padding: 3px 12px; min-height: 32px; color: var(--muted); } .seg button[aria-pressed=true] { background: #fff; color: var(--ink); font-weight: 600; }
@@ -86,7 +86,6 @@ svg.spark { display: block; width: 100%; overflow: visible; }
 .cal { width: 46px; text-align: center; border: 1px solid var(--line); border-radius: 9px; overflow: hidden; flex: none; line-height: 1.25; } .cal span { display: block; background: var(--leaf-dd); color: #fff; font-size: .75rem; } .cal b { display: block; padding: 3px 0; font-size: 1.05rem; }
 .news a { color: var(--ink); text-decoration: none; font-weight: 500; overflow-wrap: anywhere; } .news a:hover { text-decoration: underline; } .news .meta { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; margin-top: 3px; }
 .zero { position: relative; flex: 1; height: 14px; } .zero i { position: absolute; top: 2px; height: 10px; border-radius: 3px; } .zero u { position: absolute; top: 0; bottom: 0; width: 1px; background: #B9C2B4; }
-.split { display: flex; gap: 2px; height: 10px; border-radius: 5px; overflow: hidden; margin: 14px 0 8px; } .split i { display: block; }
 .hcards { display: grid; gap: 16px; grid-template-columns: repeat(auto-fill, minmax(310px, 1fr)); }
 .hcard { display: grid; gap: 12px; align-content: start; } .hcard .top { display: flex; justify-content: space-between; gap: 12px; } .hcard .tk { font-size: 1.15rem; font-weight: 700; } .hcard svg.spark { height: 44px; }
 .facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px 14px; border-top: 1px solid var(--line); padding-top: 11px; } .facts dt { font-size: .8125rem; color: var(--muted); display: flex; gap: 5px; align-items: center; } .facts dd { font-weight: 600; }
@@ -116,8 +115,11 @@ input, select, textarea { width: 100%; min-height: 40px; border: 1px solid #CBD2
 @media (max-width: 460px) { .donut { grid-template-columns: minmax(0, 1fr); } .hcards { grid-template-columns: minmax(0, 1fr); } .metric.card { padding: 14px; } .g4 { gap: 10px; } .num { font-size: 1.35rem; } }
 @media (min-width: 801px) { .brandrow { display: grid; gap: 18px; } }
 .side-end a { color: inherit; }
-.guest :is([data-act=edit], [data-act=del], [data-act=info], [data-act=focus], [data-act=import], [data-act=settings]) { display: none; }
+.guest :is([data-act=edit], [data-act=del], [data-act=info], [data-act=import], [data-act=settings]) { display: none; }
 .donut .rows li { padding: 5px 0; }
+.hero.band { grid-template-columns: repeat(4, minmax(0, 1fr)); padding: 20px 26px; align-items: start; }
+.band b { display: block; font-size: 1.75rem; line-height: 1.3; font-weight: 700; letter-spacing: -.01em; } .band .up { color: #C6DE9C; } .band .down { color: #F4B8AE; }
+@media (max-width: 620px) { .hero.band { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; } .band b { font-size: 1.4rem; } }
 </style>
 </head>
 <body>
@@ -166,15 +168,6 @@ input, select, textarea { width: 100%; min-height: 40px; border: 1px solid #CBD2
     <label>Covered by (optional)<input id="iBy" maxlength="60" autocomplete="off"></label>
     <label id="iPriceWrap">Current price<input id="iPrice" inputmode="decimal" autocomplete="off" placeholder="$"></label>
     <p class="msg" id="infoMsg" role="alert"></p>
-    <div class="btns"><button type="button" data-act="close">Cancel</button><button class="primary">Save</button></div>
-  </form>
-</dialog>
-
-<dialog id="focusDlg" aria-labelledby="focusTitle">
-  <h2 id="focusTitle"></h2>
-  <form id="focusForm" novalidate>
-    <label>Focus title<input id="cTitle" maxlength="80" autocomplete="off"></label>
-    <label>One-line description<textarea id="cText" maxlength="240" rows="3"></textarea></label>
     <div class="btns"><button type="button" data-act="close">Cancel</button><button class="primary">Save</button></div>
   </form>
 </dialog>
@@ -698,8 +691,8 @@ function spark(vals, color, fill) {
   return `<svg class="spark" viewBox="0 0 200 40" preserveAspectRatio="none" aria-hidden="true">${fill ? `<path d="${d}L200 40L0 40Z" fill="${color}" opacity=".16"/>` : ''}<path d="${d}" fill="none" stroke="${color}" stroke-width="2" vector-effect="non-scaling-stroke" stroke-linejoin="round"/></svg>`;
 }
 const metric = (name, tip, val, trend, color = '#5E7A38', cls = '') => `<div class="card metric">${lab(name, tip)}<div class="num ${cls}">${val}</div>${trend ? spark(trend, color) : ''}</div>`;
-function hero({ label, tip, big, body = '', stats, line, side = '' }) {
-  return `<section class="hero"><svg class="mark" viewBox="0 0 36 36" aria-hidden="true"><use href="#mark"/></svg><div>${label ? lab(label, tip) : ''}${big ? `<div class="big">${big}</div>` : ''}${body}<div class="stats">${stats.map(([n, v]) => `<div class="stat"><span>${n}</span><b>${v}</b></div>`).join('')}</div></div><div>${line ? spark(line, '#C6DE9C', true) : side}</div></section>`;
+function hero({ label, tip, big, stats, line }) {
+  return `<section class="hero"><svg class="mark" viewBox="0 0 36 36" aria-hidden="true"><use href="#mark"/></svg><div>${label ? lab(label, tip) : ''}${big ? `<div class="big">${big}</div>` : ''}<div class="stats">${stats.map(([n, v]) => `<div class="stat"><span>${n}</span><b>${v}</b></div>`).join('')}</div></div><div>${line ? spark(line, '#C6DE9C', true) : ''}</div></section>`;
 }
 const chartCard = (id, title, tip, extra = '') => `<section class="card"><div class="ch"><h2>${title}${tip ? q(tip, title) : ''}</h2>${extra}<div class="legend" id="${id}L"></div></div><div class="chart" id="${id}"></div></section>`;
 const needPrices = () => PUB && !Object.keys(hist).length ? empty('This needs market prices, which are not shown publicly yet.') : !cfg.key ? empty('This needs daily prices. Add a free Twelve Data key to load them.', setBtn) : running.price ? empty('Loading prices…') : empty('There is not enough price history yet for this period.');
@@ -847,15 +840,12 @@ function cardMetrics(h) {
   return `<dl class="facts">${list.map(k => { if (k === 'peOrSales') k = m && !has(METRICS.pe.get(m)) && has(METRICS.sales.get(m)) ? 'sales' : 'pe'; const M = METRICS[k], v = k === 'return1y' ? h.r1y : m && M.get(m); return `<div><dt>${M.n}${q(M.t, M.n)}</dt><dd>${has(v) ? M.f(v) : '–'}</dd></div>`; }).join('')}</dl>`;
 }
 function sectorPage(k) {
-  const S = SECTORS[k], crumb = `Sectors / ${esc(S.name)}`, t = G.team[k], F = focus[k] || {};
-  const body = `<h2>${F.title ? esc(F.title) : PUB && !OWN ? esc(S.name) : 'Sector focus not written yet'}</h2>${F.text ? `<p>${esc(F.text)}</p>` : ''}<button class="link" data-act="focus" data-v="${k}">${F.title || F.text ? 'Edit focus' : 'Write a focus'}</button>`;
+  const S = SECTORS[k], crumb = `Sectors / ${esc(S.name)}`, t = G.team[k];
   if (!t || !t.held.length) return head(esc(S.name), '', crumb) + notices() + `<section class="card">${empty(`Nothing is held in ${esc(S.name)} right now. Buy trades appear here by ticker, and you can move a ticker between sectors with Edit on the Holdings page.`, '<button class="primary" data-act="add">Add trade</button>')}</section>`;
-  const ok = t.syms.some(s => hist[s]), y = sl(t.days, '1Y').at(-1), full = covers(t.days, '1Y'), d = ok ? sl(t.days, cfg.period) : [], fund = S.funds.join(' + ');
-  const subs = {}; t.held.forEach(h => { if (h.industry) subs[h.industry] = (subs[h.industry] || 0) + h.w; }); const sub = Object.entries(subs).sort((a, b) => b[1] - a[1]), shade = ['#C6DE9C', '#A9C3D8', '#E0C489', '#8FB06A', '#7F9BB3', '#D9E2D3'], tot = sub.reduce((a, s) => a + s[1], 0);
-  const split = sub.length > 1 ? `<div><div class="lab">Industries</div><div class="split">${sub.slice(0, 6).map((s, i) => `<i style="flex:${s[1]};background:${shade[i]}"></i>`).join('')}</div><ul class="small">${sub.slice(0, 6).map((s, i) => `<li style="display:flex;gap:8px;align-items:center"><i class="dot" style="background:${shade[i]}"></i>${esc(s[0])} ${(s[1] / tot * 100).toFixed(0)}%</li>`).join('')}</ul></div>` : '';
+  const ok = t.syms.some(s => hist[s]), y = sl(t.days, 'YTD').at(-1), d = ok ? sl(t.days, cfg.period) : [], fund = S.funds.join(' + ');
   const months = {}; earnings(t.held).forEach(x => (months[x.e.date.slice(0, 7)] ||= []).push(x)); const nw = newsFor(t.held).slice(0, 6);
   setTimeout(() => lineChart('team', d, [mine(d, `${S.name} holdings`), { ...spx(d), n: S.funds.length > 1 ? `${fund} mix` : fund }], '%'));
-  return head(esc(S.name), period(), crumb) + notices() + `<div class="stack">${hero({ body, side: split, stats: [['Share of portfolio', t.w.toFixed(1) + '%'], [full ? '1Y return' : `Return since ${nice(t.days[0].date)}`, ok ? signed(y.ret, '%') : '–'], ['vs. benchmark', ok && has(y.bret) ? signed(y.ret - y.bret, ' pts') : '–'], ['Holdings', t.held.length]] })}
+  return head(esc(S.name), period(), crumb) + notices() + `<div class="stack"><section class="hero band">${[['Share of portfolio', t.w.toFixed(1) + '%', '', 'How much of the whole portfolio is in this sector.'], ['Holdings', t.held.length, '', ''], ['YTD return', ok ? signed(y.ret, '%') : '–', ok ? tone(y.ret) : '', `Return of these holdings since January 1, or since the first purchase in this sector if that was later. ${T.ret}`], ['vs. benchmark', ok && has(y.bret) ? signed(y.ret - y.bret, ' pts') : '–', ok && has(y.bret) ? tone(y.ret - y.bret) : '', `YTD return minus the return of ${fund} over the same dates, in percentage points.`]].map(([n, v, c, tip]) => `<div>${lab(n, tip)}<b class="${c}">${v}</b></div>`).join('')}</section>
     ${chartCard('team', `${esc(S.name)} vs. benchmark`, `${T.ret} The benchmark is ${S.funds.length > 1 ? `an equal mix of ${S.funds.join(', ')}, rebalanced daily` : fund + (k === 'other' ? ', an S&P 500 fund' : ', a fund that holds the S&P 500 companies in this sector')}.`)}
     <div class="g2"><section class="card"><div class="ch"><h2>Earnings calendar</h2></div>${Object.keys(months).length ? Object.entries(months).map(([m, xs]) => `<div class="lab" style="margin-top:8px">${dfmt(m + '-01', { month: 'long', year: 'numeric' })}</div><ul class="rows">${xs.map(earnRow).join('')}</ul>`).join('') : earnEmpty()}</section><section class="card"><div class="ch"><h2>News</h2></div>${nw.length ? `<ul class="rows news">${nw.map(newsRow).join('')}</ul>` : newsEmpty()}</section></div>
     <div class="hcards">${t.held.map(h => `<article class="card hcard"><div class="top"><div><span class="tk">${esc(h.s)}</span>${h.industry ? ` <span class="tag">${esc(h.industry)}</span>` : ''}<div class="small muted">${esc(h.name)}</div></div><div style="text-align:right"><b>${h.known ? px(h.px) : '–'}</b><div>${chip(h.r1y)}</div></div></div>${spark((hist[h.s]?.c || []).slice(-252), '#5E7A38', true)}
@@ -875,7 +865,7 @@ function render() {
 }
 
 /* ============ FORMS AND BUTTONS ============ */
-let fType = 'buy', editing = null, infoSym = '', focusKey = '';
+let fType = 'buy', editing = null, infoSym = '';
 function setType(t) {
   fType = t; for (const b of $('types').children) b.setAttribute('aria-pressed', b.dataset.v === t);
   const sp = t === 'split'; $('priceWrap').hidden = sp; $('sharesLabel').textContent = sp ? 'New shares per old share' : 'Number of shares';
@@ -915,7 +905,6 @@ $('infoForm').onsubmit = e => {
   if (!hist[infoSym]) { if (raw && !(v > 0)) { $('infoMsg').textContent = 'Enter a price above 0, or leave it blank.'; return; } if (raw) manual[infoSym] = { date: today(), price: v }; else delete manual[infoSym]; store.set('manual', manual); }
   meta[infoSym] = { sector: $('iSector').value, by: $('iBy').value.trim() }; store.set('meta', meta); $('infoDlg').close(); changed(); updateAll(false);
 };
-$('focusForm').onsubmit = e => { e.preventDefault(); focus[focusKey] = { title: $('cTitle').value.trim(), text: $('cText').value.trim() }; store.set('focus', focus); $('focusDlg').close(); render(); };
 $('setForm').onsubmit = e => {
   e.preventDefault(); const rf = parseNum($('sRf').value.replace('%', '')); if (!(rf >= 0 && rf < 50)) { $('setMsg').textContent = 'Enter a risk-free rate, such as 4.3.'; return; }
   const amt = $('sCash').value.trim(), a = amt ? { date: parseDate($('sStart').value), amount: parseNum(amt) } : null;
@@ -939,13 +928,12 @@ const ACT = {
     infoSym = b.dataset.s; $('infoTitle').textContent = `${infoSym} details`; $('iSector').innerHTML = Object.entries(SECTORS).map(([k, s]) => `<option value="${k}">${esc(s.name)}</option>`).join(''); $('iSector').value = sectorOf(infoSym);
     $('iBy').value = meta[infoSym]?.by || ''; $('iPriceWrap').hidden = !!hist[infoSym]; $('iPrice').value = manual[infoSym]?.price || ''; $('infoMsg').textContent = ''; $('infoDlg').showModal();
   },
-  focus(b) { focusKey = b.dataset.v; const f = focus[focusKey] || {}; $('focusTitle').textContent = `${SECTORS[focusKey].name} focus`; $('cTitle').value = f.title || ''; $('cText').value = f.text || ''; $('focusDlg').showModal(); },
   import: () => $('csvFile').click(), restore: () => $('jsonFile').click(),
   export: () => download(`trades-${today()}.csv`, toCSV(trades), 'text/csv'),
   backup: () => download(`portfolio-backup-${today()}.json`, JSON.stringify(portfolioFile(), null, 1), 'application/json'),
   erase() { if (!confirm('Erase all trades, notes, prices and keys from this browser? This cannot be undone.')) return; for (const k of ['trades', 'acct', 'hist', 'manual', 'meta', 'focus', 'facts', 'cfg', 'calls', 'draft']) localStorage.removeItem('pt.' + k); location.reload(); }
 };
-const OWNER_ONLY = ['add', 'edit', 'del', 'info', 'focus', 'import', 'restore', 'settings', 'discard', 'send'];
+const OWNER_ONLY = ['add', 'edit', 'del', 'info', 'import', 'restore', 'settings', 'discard', 'send'];
 document.addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (!b) return; const a = b.dataset.act; if (PUB && !OWN && OWNER_ONLY.includes(a)) return askPassword(() => ACT[a](b)); ACT[a](b); });
 document.addEventListener('change', e => { if (e.target.id === 'newsFilter') { ui.news = e.target.value; render(); $('newsFilter').focus(); } });
 document.addEventListener('toggle', e => { if (e.target.dataset?.k) ui[e.target.dataset.k] = e.target.open; }, true);
