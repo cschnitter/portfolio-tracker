@@ -529,7 +529,7 @@ const KNOWN = {
 const KNOWN_MAP = {}; for (const k in KNOWN) KNOWN[k].split(' ').forEach(s => KNOWN_MAP[s] = k);
 // How the data provider's sector names line up with the S&P's.
 const INDUSTRY = [[/real estate|reit/i, 'realestate'], [/health|pharma|biotech|life sci/i, 'healthcare'], [/financ|bank|insur/i, 'financials'], [/communication|telecom|media/i, 'communication'], [/technolog|software|semicon/i, 'technology'], [/defensive|staples|food|beverage|tobacco/i, 'staples'], [/cyclical|discretionary|retail|leisure|auto/i, 'discretionary'], [/energy|oil|gas/i, 'energy'], [/utilit/i, 'utilities'], [/material|chemical|mining|steel/i, 'materials'], [/industrial|aerospace|machinery|transport/i, 'industrials']];
-const SPX = 'SPY', EXTRA = ['ESGU', 'IWF'];
+const SPX = 'SPY', EXTRA = ['IWF'];
 
 /* ============ SAVED DATA ============ */
 let PUB = null; // set when GitHub publishes this site with encrypted data
@@ -572,6 +572,7 @@ function build() {
     G.team[k] = { ...compute(mine, b ? { ...hist, '~': b } : hist, manual, '~'), held: held.filter(h => h.sector === k) };
     G.team[k].w = G.team[k].held.reduce((a, h) => a + h.w, 0);
   }
+  G.one = {}; for (const s of all.syms) if (hist[s]) G.one[s] = compute(trades.filter(t => t.sym === s), hist, manual, SPX).days;
 }
 const sl = (days, r) => slice(days, r, today());
 const covers = (days, r) => days.length && (r === 'All' || days[0].date <= shiftDate(cutFor(r, today()), { days: 1 }));
@@ -811,18 +812,23 @@ const PAGES = {
   } },
   performance: { n: 'Performance', html() {
     if (!trades.length) return start('Performance');
-    const ok = G.hasHist, d = ok ? sl(G.all.days, cfg.period) : [], cut = cutFor(cfg.period, today()), line = [mine(d), spx(d), { n: 'ESG stocks (ESGU)', c: '#B08A3E', dash: '2 4', v: alongside(d, hist.ESGU) }, { n: 'Growth stocks (IWF)', c: '#7F9BB3', dash: '10 4 2 4', v: alongside(d, hist.IWF) }];
+    const ok = G.hasHist, d = ok ? sl(G.all.days, cfg.period) : [], cut = cutFor(cfg.period, today()), line = [mine(d), spx(d), { n: 'Growth stocks (IWF)', c: '#B08A3E', dash: '2 4', v: alongside(d, hist.IWF) }];
     setTimeout(() => lineChart('perf', d, line, '%'));
     const teams = Object.keys(G.team).filter(k => G.team[k].syms.some(s => hist[s])).map(k => ({ k, r: sl(G.team[k].days, cfg.period).at(-1).ret })).sort((a, b) => b.r - a.r);
     const lo = Math.min(0, ...teams.map(t => t.r)), hi = Math.max(0, ...teams.map(t => t.r)), z = -lo / ((hi - lo) || 1) * 100;
-    const first = G.all.days[0]?.date, mv = G.held.map(h => ({ h, r: priceReturn(hist[h.s], cut || first) })).filter(x => has(x.r)).sort((a, b) => b.r - a.r), n = Math.min(5, Math.ceil(mv.length / 2)), best = mv.slice(0, n), worst = mv.slice(n).slice(-5).reverse();
-    const list = m => m.length ? `<ul class="rows">${m.map(x => `<li><div class="grow"><b>${esc(x.h.s)}</b> <span class="muted">${esc(x.h.name)}</span></div>${chip(x.r)}</li>`).join('')}</ul>` : needPrices();
-    const R = ['1M', '3M', 'YTD', '1Y', 'All'], table = [['Portfolio', r => ok && covers(G.all.days, r) ? sl(G.all.days, r).at(-1).ret : null], ...[['S&P 500 (SPY)', SPX], ['ESG stocks (ESGU)', 'ESGU'], ['Growth stocks (IWF)', 'IWF']].map(([nm, s]) => [nm, r => ok && covers(G.all.days, r) ? alongside(sl(G.all.days, r), hist[s]).at(-1) : null])];
+    // Each name's return only while it was held: from the start of the period or the purchase, to today or the sale.
+    const mv = Object.entries(G.one).map(([s, days]) => {
+      const p = sl(days, cfg.period), on = p.filter(x => x.value > EPS); if (!on.length) return null;
+      const end = p.findIndex((x, i) => i > 0 && x.value <= EPS && p.slice(i).every(y => y.value <= EPS)), late = !cut || p[0].date > shiftDate(cut, { days: 1 });
+      return { s, name: facts[s]?.name || '', r: p.at(-1).ret, note: [late && p[0].date > shiftDate(G.from, { days: 1 }) ? `bought ${dfmt(p[0].date, { month: 'short', day: 'numeric' })}` : '', end > 0 ? `sold ${dfmt(p[end].date, { month: 'short', day: 'numeric' })}` : ''].filter(Boolean).join(', ') };
+    }).filter(x => x && has(x.r)).sort((a, b) => b.r - a.r), n = Math.min(5, Math.ceil(mv.length / 2)), best = mv.slice(0, n), worst = mv.slice(n).slice(-5).reverse();
+    const list = m => m.length ? `<ul class="rows">${m.map(x => `<li><div class="grow"><b>${esc(x.s)}</b> <span class="muted">${esc(x.name)}</span>${x.note ? `<div class="small muted">${x.note}</div>` : ''}</div>${chip(x.r)}</li>`).join('')}</ul>` : needPrices();
+    const R = ['1M', '3M', 'YTD', '1Y', 'All'], table = [['Portfolio', r => ok && covers(G.all.days, r) ? sl(G.all.days, r).at(-1).ret : null], ...[['S&P 500 (SPY)', SPX], ['Growth stocks (IWF)', 'IWF']].map(([nm, s]) => [nm, r => ok && covers(G.all.days, r) ? alongside(sl(G.all.days, r), hist[s]).at(-1) : null])];
     const ad = sl(G.all.days, 'All'), ends = ad.filter((x, i) => i === ad.length - 1 || ad[i + 1].date.slice(0, 7) !== x.date.slice(0, 7)).reverse();
-    return head('Performance', period()) + notices() + `<div class="stack">${chartCard('perf', 'Portfolio vs. benchmarks', T.ret + ' ESGU holds US companies with higher ESG scores; IWF holds large US growth companies.')}
+    return head('Performance', period()) + notices() + `<div class="stack">${chartCard('perf', 'Portfolio vs. benchmarks', T.ret + ' IWF holds large US growth companies.')}
       <section class="card"><div class="ch"><h2>Returns by period${q('A dash means the portfolio started after that period began.', 'Returns by period')}</h2></div><div class="scroll"><table><thead><tr><th></th>${R.map(r => `<th>${r === 'All' ? 'Since start' : r}</th>`).join('')}</tr></thead><tbody>${table.map(([nm, f]) => `<tr><td>${nm}</td>${R.map(r => `<td>${chip(f(r))}</td>`).join('')}</tr>`).join('')}</tbody></table></div></section>
       <section class="card"><div class="ch"><h2>Return by sector${q('Time-weighted return of the holdings in each sector over the selected period, or since the first trade in that sector if later.', 'Return by sector')}</h2></div>${teams.length ? `<ul class="rows">${teams.map(t => `<li><a href="#${t.k}" style="width:170px">${esc(SECTORS[t.k].name)}</a><div class="zero"><i style="background:${t.r < 0 ? '#A4483B' : '#5E7A38'};left:${t.r < 0 ? z + t.r / (hi - lo || 1) * 100 : z}%;width:${Math.abs(t.r) / (hi - lo || 1) * 100}%"></i><u style="left:${z}%"></u></div><b style="width:62px;text-align:right">${signed(t.r, '%')}</b></li>`).join('')}</ul>` : needPrices()}</section>
-      <div class="g2"><section class="card"><div class="ch"><h2>Best holdings${q('Share price change over the selected period for stocks held now. It can start before they were bought.', 'Best holdings')}</h2></div>${list(best)}</section><section class="card"><div class="ch"><h2>Worst holdings${q('Share price change over the selected period for stocks held now. It can start before they were bought.', 'Worst holdings')}</h2></div>${mv.length === 1 ? empty('Add a second holding to compare.') : list(worst)}</section></div>
+      <div class="g2"><section class="card"><div class="ch"><h2>Best holdings${q('Return during the selected period, counted only while the stock was held: from its purchase price if bought during the period, and up to the sale price if sold.', 'Best holdings')}</h2></div>${list(best)}</section><section class="card"><div class="ch"><h2>Worst holdings${q('Return during the selected period, counted only while the stock was held: from its purchase price if bought during the period, and up to the sale price if sold.', 'Worst holdings')}</h2></div>${mv.length === 1 ? empty('A second holding is needed to compare.') : list(worst)}</section></div>
       ${ok ? `<section class="card"><details data-k="month" ${ui.month ? 'open' : ''}><summary>Month by month</summary><div class="scroll"><table><thead><tr><th>Date</th><th>Value</th><th>Cost of shares held</th><th>Return since start</th><th>S&P 500 since start</th></tr></thead><tbody>${ends.map(x => `<tr><td>${nice(x.date)}</td><td>${money(x.value)}</td><td>${money(x.cost)}</td><td>${pct(x.ret)}</td><td>${has(x.bret) ? pct(x.bret) : '–'}</td></tr>`).join('')}</tbody></table></div></details></section>` : ''}</div>`;
   } },
   news: { n: 'News', html() {
@@ -842,7 +848,7 @@ function cardMetrics(h) {
 }
 function sectorPage(k) {
   const S = SECTORS[k], crumb = `Sectors / ${esc(S.name)}`, t = G.team[k], F = focus[k] || {};
-  const body = `<h2>${F.title ? esc(F.title) : 'Sector focus not written yet'}</h2>${F.text ? `<p>${esc(F.text)}</p>` : ''}<button class="link" data-act="focus" data-v="${k}">${F.title || F.text ? 'Edit focus' : 'Write a focus'}</button>`;
+  const body = `<h2>${F.title ? esc(F.title) : PUB && !OWN ? esc(S.name) : 'Sector focus not written yet'}</h2>${F.text ? `<p>${esc(F.text)}</p>` : ''}<button class="link" data-act="focus" data-v="${k}">${F.title || F.text ? 'Edit focus' : 'Write a focus'}</button>`;
   if (!t || !t.held.length) return head(esc(S.name), '', crumb) + notices() + `<section class="card">${empty(`Nothing is held in ${esc(S.name)} right now. Buy trades appear here by ticker, and you can move a ticker between sectors with Edit on the Holdings page.`, '<button class="primary" data-act="add">Add trade</button>')}</section>`;
   const ok = t.syms.some(s => hist[s]), y = sl(t.days, '1Y').at(-1), full = covers(t.days, '1Y'), d = ok ? sl(t.days, cfg.period) : [], fund = S.funds.join(' + ');
   const subs = {}; t.held.forEach(h => { if (h.industry) subs[h.industry] = (subs[h.industry] || 0) + h.w; }); const sub = Object.entries(subs).sort((a, b) => b[1] - a[1]), shade = ['#C6DE9C', '#A9C3D8', '#E0C489', '#8FB06A', '#7F9BB3', '#D9E2D3'], tot = sub.reduce((a, s) => a + s[1], 0);
@@ -850,10 +856,10 @@ function sectorPage(k) {
   const months = {}; earnings(t.held).forEach(x => (months[x.e.date.slice(0, 7)] ||= []).push(x)); const nw = newsFor(t.held).slice(0, 6);
   setTimeout(() => lineChart('team', d, [mine(d, `${S.name} holdings`), { ...spx(d), n: S.funds.length > 1 ? `${fund} mix` : fund }], '%'));
   return head(esc(S.name), period(), crumb) + notices() + `<div class="stack">${hero({ body, side: split, stats: [['Share of portfolio', t.w.toFixed(1) + '%'], [full ? '1Y return' : `Return since ${nice(t.days[0].date)}`, ok ? signed(y.ret, '%') : '–'], ['vs. benchmark', ok && has(y.bret) ? signed(y.ret - y.bret, ' pts') : '–'], ['Holdings', t.held.length]] })}
-    <div class="hcards">${t.held.map(h => `<article class="card hcard"><div class="top"><div><span class="tk">${esc(h.s)}</span>${h.industry ? ` <span class="tag">${esc(h.industry)}</span>` : ''}<div class="small muted">${esc(h.name)}</div></div><div style="text-align:right"><b>${h.known ? px(h.px) : '–'}</b><div>${chip(h.r1y)}</div></div></div>${spark((hist[h.s]?.c || []).slice(-252), '#5E7A38', true)}
-      <dl class="facts"><div><dt>Weight${q(T.weight, 'Weight')}</dt><dd>${h.w.toFixed(1)}%</dd></div><div><dt>Gain on cost</dt><dd>${chip(h.gainPct)}</dd></div><div><dt>Next earnings</dt><dd>${facts[h.s]?.earn && facts[h.s].earn.date >= today() ? `${dfmt(facts[h.s].earn.date, { month: 'short', day: 'numeric' })}` : '–'}</dd></div><div><dt>Covered by</dt><dd>${h.by ? esc(h.by) : '–'}</dd></div></dl>${cardMetrics(h)}<div><button class="link" style="padding-left:0" data-act="info" data-s="${esc(h.s)}" aria-label="Edit details for ${esc(h.s)}">Edit details</button></div></article>`).join('')}</div>
     ${chartCard('team', `${esc(S.name)} vs. benchmark`, `${T.ret} The benchmark is ${S.funds.length > 1 ? `an equal mix of ${S.funds.join(', ')}, rebalanced daily` : fund + (k === 'other' ? ', an S&P 500 fund' : ', a fund that holds the S&P 500 companies in this sector')}.`)}
-    <div class="g2"><section class="card"><div class="ch"><h2>Earnings calendar</h2></div>${Object.keys(months).length ? Object.entries(months).map(([m, xs]) => `<div class="lab" style="margin-top:8px">${dfmt(m + '-01', { month: 'long', year: 'numeric' })}</div><ul class="rows">${xs.map(earnRow).join('')}</ul>`).join('') : earnEmpty()}</section><section class="card"><div class="ch"><h2>News</h2></div>${nw.length ? `<ul class="rows news">${nw.map(newsRow).join('')}</ul>` : newsEmpty()}</section></div></div>`;
+    <div class="g2"><section class="card"><div class="ch"><h2>Earnings calendar</h2></div>${Object.keys(months).length ? Object.entries(months).map(([m, xs]) => `<div class="lab" style="margin-top:8px">${dfmt(m + '-01', { month: 'long', year: 'numeric' })}</div><ul class="rows">${xs.map(earnRow).join('')}</ul>`).join('') : earnEmpty()}</section><section class="card"><div class="ch"><h2>News</h2></div>${nw.length ? `<ul class="rows news">${nw.map(newsRow).join('')}</ul>` : newsEmpty()}</section></div>
+    <div class="hcards">${t.held.map(h => `<article class="card hcard"><div class="top"><div><span class="tk">${esc(h.s)}</span>${h.industry ? ` <span class="tag">${esc(h.industry)}</span>` : ''}<div class="small muted">${esc(h.name)}</div></div><div style="text-align:right"><b>${h.known ? px(h.px) : '–'}</b><div>${chip(h.r1y)}</div></div></div>${spark((hist[h.s]?.c || []).slice(-252), '#5E7A38', true)}
+      <dl class="facts"><div><dt>Weight${q(T.weight, 'Weight')}</dt><dd>${h.w.toFixed(1)}%</dd></div><div><dt>Gain on cost</dt><dd>${chip(h.gainPct)}</dd></div><div><dt>Next earnings</dt><dd>${facts[h.s]?.earn && facts[h.s].earn.date >= today() ? `${dfmt(facts[h.s].earn.date, { month: 'short', day: 'numeric' })}` : '–'}</dd></div><div><dt>Covered by</dt><dd>${h.by ? esc(h.by) : '–'}</dd></div></dl>${cardMetrics(h)}<div><button class="link" style="padding-left:0" data-act="info" data-s="${esc(h.s)}" aria-label="Edit details for ${esc(h.s)}">Edit details</button></div></article>`).join('')}</div></div>`;
 }
 const route = () => { const h = location.hash.slice(1); return PAGES[h] || SECTORS[h] ? h : 'overview'; };
 function render() {
