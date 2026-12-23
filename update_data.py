@@ -23,7 +23,7 @@ from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC
 
 # The market funds the dashboard compares you with.
-FUNDS = ["SPY", "ESGU", "IWF", "XLY", "XLP", "XLE", "XLB", "XLI", "XLF", "XLV", "XLK"]
+FUNDS = ["SPY", "ESGU", "IWF", "XLY", "XLP", "XLE", "XLB", "XLI", "XLF", "XLV", "XLK", "XLU", "XLRE", "XLC"]
 ROUNDS = 600_000
 TODAY = dt.datetime.now(dt.timezone.utc).date()
 NOW = int(time.time() * 1000)

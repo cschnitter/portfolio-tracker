@@ -36,7 +36,7 @@ aside { background: var(--forest); color: #DCE5DC; padding: 20px 14px; display: 
 .brand svg { flex: none; width: 36px; height: 36px; }
 aside .primary { background: var(--leaf); border-color: var(--leaf); color: var(--forest); } aside .primary:hover { background: #AECB7D; }
 nav { display: grid; gap: 2px; }
-nav a { color: inherit; text-decoration: none; padding: 7px 10px; border-radius: 8px; } nav a:hover { background: #ffffff12; }
+nav a { color: inherit; text-decoration: none; padding: 5px 10px; border-radius: 8px; } nav a:hover { background: #ffffff12; }
 nav a[aria-current] { background: #ffffff1c; color: #fff; font-weight: 600; box-shadow: inset 3px 0 var(--leaf); }
 nav p { font-size: .8125rem; color: #9DB0A3; padding: 14px 10px 4px; }
 .side-end { margin-top: auto; display: grid; gap: 8px; font-size: .8125rem; color: #A9BAAE; }
@@ -96,7 +96,6 @@ th:first-child, td:first-child { text-align: left; padding-left: 0; } th:last-ch
 th button { border: 0; background: none; padding: 2px 0; min-height: 0; font-weight: 500; } th[aria-sort] button { color: var(--ink); font-weight: 650; }
 td .wbar { width: 74px; display: inline-block; vertical-align: middle; margin: 0 8px 0 0; } .nm { display: block; max-width: 190px; overflow: hidden; text-overflow: ellipsis; }
 details summary { cursor: pointer; font-weight: 600; }
-.corr td { text-align: center; min-width: 58px; border: 2px solid #fff; border-radius: 6px; } .corr th { text-align: center; border: 0; } .corr th:first-child { text-align: left; }
 
 /* dialogs */
 dialog { border: 1px solid var(--line); border-radius: 14px; padding: 22px; width: min(440px, calc(100vw - 28px)); color: var(--ink); background: #fff; } dialog::backdrop { background: #16241E99; }
@@ -105,7 +104,7 @@ input, select, textarea { width: 100%; min-height: 40px; border: 1px solid #CBD2
 .head select { width: auto; } .row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; } .types { display: grid; grid-template-columns: repeat(3, 1fr); }
 .msg { font-size: .875rem; color: var(--down); } .msg.ok { color: var(--leaf-dd); } .msg:empty { display: none; } .btns { display: flex; flex-wrap: wrap; justify-content: end; gap: 8px; }
 
-@media (min-width: 1081px) { .g21 .chart { height: 385px; } }
+@media (min-width: 1081px) { .g21 > .card:first-child { display: flex; flex-direction: column; } .g21 .chart { flex: 1; min-height: 385px; } }
 @media (max-width: 1080px) { .g4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } .g3, .g21 { grid-template-columns: minmax(0, 1fr); } .donut { grid-template-columns: 170px minmax(0, 1fr); align-items: center; } }
 @media (max-width: 800px) {
   #app { display: block; } aside { position: static; height: auto; padding: 14px 14px 10px; gap: 10px; }
@@ -118,6 +117,7 @@ input, select, textarea { width: 100%; min-height: 40px; border: 1px solid #CBD2
 @media (min-width: 801px) { .brandrow { display: grid; gap: 18px; } }
 .side-end a { color: inherit; }
 .guest :is([data-act=edit], [data-act=del], [data-act=info], [data-act=focus], [data-act=import], [data-act=settings]) { display: none; }
+.donut .rows li { padding: 5px 0; }
 </style>
 </head>
 <body>
@@ -441,10 +441,6 @@ function riskStats(days, rf) {
     out.sharpeTrend = p.length > 60 ? p.slice(60).map((_, i) => sharpe(p.slice(i, i + 60))).filter(x => x != null) : [];
   }
   if (b.length >= RISK_MIN) { out.beta = beta(bp, b); out.betaTrend = b.length > 60 ? b.slice(60).map((_, i) => beta(bp.slice(i, i + 60), b.slice(i, i + 60))).filter(x => x != null) : []; }
-  if (p.length >= 60) {
-    const q = [...p].sort((x, y) => x - y), k = Math.max(1, Math.floor(q.length * .05));
-    out.var95 = q[k - 1] * 100; out.cvar95 = mean(q.slice(0, k)) * 100;
-  }
   return out;
 }
 // Equal-weight mix of several funds, rebalanced daily, as one price history.
@@ -469,32 +465,33 @@ function alongside(days, h) {
   let i = 0, px = null, base = null;
   return days.map(d => { while (i < h.d.length && h.d[i] <= d.date) px = h.c[i++]; if (px != null && base == null) base = px; return px == null ? null : (px / base - 1) * 100; });
 }
-function correlation(h1, h2, cut) {
-  const m = new Map(h2.d.map((d, i) => [d, h2.c[i]])), a = [], b = []; let pa, pb;
-  h1.d.forEach((d, i) => { if (d < cut || !m.has(d)) return; const x = h1.c[i], y = m.get(d); if (pa) { a.push(x / pa - 1); b.push(y / pb - 1); } pa = x; pb = y; });
-  if (a.length < RISK_MIN) return null; const s = sd(a) * sd(b); return s > 0 ? cov(a, b) / s : null;
-}
 /* ============ END CALCULATIONS ============ */
 
 /* ============ THINGS YOU CAN EDIT ============ */
-// Sector pages: name, chart color and the market funds each is compared with (more than one = equal mix).
+// The 11 S&P 500 (GICS) sectors: name, chart color, the sector fund each is compared with, and which metrics its cards show.
 const SECTORS = {
-  consumer:   { name: 'Consumer', full: 'Consumer', color: '#5E7A38', funds: ['XLY', 'XLP'] },
-  emi:        { name: 'EMI', full: 'Energy, Materials & Industrials', color: '#4E708D', funds: ['XLE', 'XLB', 'XLI'] },
-  financials: { name: 'Financials', full: 'Financials', color: '#9CBD65', funds: ['XLF'] },
-  healthcare: { name: 'Healthcare', full: 'Healthcare', color: '#7F9BB3', funds: ['XLV'] },
-  technology: { name: 'Technology', full: 'Technology', color: '#B08A3E', funds: ['XLK'] },
-  other:      { name: 'Funds & other', full: 'Funds & other', color: '#C3D0DB', funds: ['SPY'] }
+  communication: { name: 'Communication Services', color: '#8C6BA8', funds: ['XLC'], cards: 'growth' },
+  discretionary: { name: 'Consumer Discretionary', color: '#5E7A38', funds: ['XLY'], cards: 'consumer' },
+  staples:       { name: 'Consumer Staples', color: '#B5CF8A', funds: ['XLP'], cards: 'consumer' },
+  energy:        { name: 'Energy', color: '#A4483B', funds: ['XLE'], cards: 'industrial' },
+  financials:    { name: 'Financials', color: '#2F4F6B', funds: ['XLF'], cards: 'bank' },
+  healthcare:    { name: 'Health Care', color: '#7FB3C8', funds: ['XLV'], cards: 'healthcare' },
+  industrials:   { name: 'Industrials', color: '#4E708D', funds: ['XLI'], cards: 'industrial' },
+  technology:    { name: 'Information Technology', color: '#B08A3E', funds: ['XLK'], cards: 'growth' },
+  materials:     { name: 'Materials', color: '#D9A779', funds: ['XLB'], cards: 'industrial' },
+  realestate:    { name: 'Real Estate', color: '#2E7D74', funds: ['XLRE'], cards: 'reit' },
+  utilities:     { name: 'Utilities', color: '#E0C24F', funds: ['XLU'], cards: 'industrial' },
+  other:         { name: 'Funds & other', color: '#C3D0DB', funds: ['SPY'], cards: '' }
 };
 // The four metrics on each holding card, by kind of company. Swap any name for another one listed in METRICS.
 const CARD_METRICS = {
   bank:       ['pb', 'roe', 'yield', 'pe'],
   ratings:    ['pe', 'opm', 'growth', 'yield'],
   reit:       ['yield', 'pb', 'ev', 'return1y'],
-  technology: ['growth', 'gm', 'peOrSales', 'npm'],
+  growth:     ['growth', 'gm', 'peOrSales', 'npm'],
   healthcare: ['growth', 'gm', 'pe', 'opm'],
   consumer:   ['growth', 'opm', 'pe', 'yield'],
-  emi:        ['ev', 'opm', 'growth', 'yield']
+  industrial: ['ev', 'opm', 'growth', 'yield']
 };
 const RATINGS_FIRMS = ['MCO', 'SPGI', 'MSCI', 'FDS', 'MORN'];
 const X = v => v.toFixed(1) + 'x', P = v => v.toFixed(1) + '%';
@@ -516,15 +513,22 @@ const METRICS = {
 };
 // Starting sector for common tickers. Any ticker can be changed with Edit on the Holdings page.
 const KNOWN = {
-  consumer: 'AMZN WMT COST HD LOW MCD SBUX NKE TGT PG KO PEP PM MO CL KMB GIS K MDLZ HSY KR DIS TSLA F GM BKNG ABNB MAR HLT CMG YUM LULU TJX ROST EL ULTA DG DLTR EBAY ETSY DECK CROX SN INGR ORLY',
-  emi: 'XOM CVX COP SLB EOG OXY PSX VLO MPC LIN APD SHW ECL NEM FCX NUE DOW DD CAT DE HON GE GEV BA LMT RTX NOC GD UNP CSX NSC UPS FDX MMM EMR ETN ITW WM RSG NEE DUK SO D AEP EXC FSLR ENPH CEG VST XYL CARR JCI URI PWR AME SW AER SARO',
-  financials: 'JPM BAC WFC C GS MS SCHW BLK AXP V MA PYPL COF USB PNC TFC BK CME ICE NDAQ SPGI MCO MSCI FDS BRK.B BRK.A AIG MET PRU ALL PGR CB TRV MMC AON AMT PLD EQIX DLR O SPG PSA WELL CCI SOFI HOOD COIN',
+  communication: 'GOOGL GOOG META NFLX DIS T VZ TMUS CMCSA EA TTWO WBD SPOT RDDT PINS',
+  discretionary: 'AMZN HD LOW MCD SBUX NKE TSLA F GM BKNG ABNB MAR HLT CMG YUM LULU TJX ROST ULTA EBAY ETSY DECK CROX SN ORLY AZO',
+  staples: 'WMT COST PG KO PEP PM MO CL KMB GIS K MDLZ HSY KR TGT EL DG DLTR INGR',
+  energy: 'XOM CVX COP SLB EOG OXY PSX VLO MPC',
+  financials: 'JPM BAC WFC C GS MS SCHW BLK AXP V MA PYPL COF USB PNC TFC BK CME ICE NDAQ SPGI MCO MSCI FDS MORN BRK.B BRK.A AIG MET PRU ALL PGR CB TRV MMC AON SOFI HOOD COIN',
   healthcare: 'UNH JNJ LLY PFE MRK ABBV ABT TMO DHR AMGN GILD BMY VRTX REGN MRNA BIIB ISRG MDT SYK BSX BDX ZTS CVS CI HUM ELV HCA IDXX DXCM EW ILMN A IQV NVO AZN COR ALNY TEM',
-  technology: 'AAPL MSFT NVDA GOOGL GOOG META AVGO ORCL CRM ADBE AMD INTC QCOM TXN AMAT LRCX KLAC MU ADI MRVL CSCO IBM NOW INTU PANW CRWD FTNT SNOW PLTR UBER SHOP NFLX TSM ASML ARM ACN SNPS CDNS ANET DELL HPQ DDOG NET ZS MDB TEAM WDAY T VZ TMUS CMCSA COHR YOU IDCC UPWK',
+  industrials: 'CAT DE HON GE GEV BA LMT RTX NOC GD UNP CSX NSC UPS FDX MMM EMR ETN ITW WM RSG CARR JCI URI PWR XYL AME AER SARO UPWK UBER',
+  technology: 'AAPL MSFT NVDA AVGO ORCL CRM ADBE AMD INTC QCOM TXN AMAT LRCX KLAC MU ADI MRVL CSCO IBM NOW INTU PANW CRWD FTNT SNOW PLTR SHOP TSM ASML ARM ACN SNPS CDNS ANET DELL HPQ DDOG NET ZS MDB TEAM WDAY COHR YOU IDCC FSLR ENPH',
+  materials: 'LIN APD SHW ECL NEM FCX NUE DOW DD SW',
+  realestate: 'AMT PLD EQIX DLR O SPG PSA WELL CCI',
+  utilities: 'NEE DUK SO D AEP EXC CEG VST',
   other: 'SPY VOO IVV VTI QQQ QQQM SCHD VXUS VEA VWO BND AGG IWM DIA SCHB SCHX VT VUG VTV VIG VYM ESGU IWF GLD SLV TLT ARKK SMH XLK XLF XLV XLE XLY XLP XLI XLB XLU XLRE XLC'
 };
 const KNOWN_MAP = {}; for (const k in KNOWN) KNOWN[k].split(' ').forEach(s => KNOWN_MAP[s] = k);
-const INDUSTRY = [[/bank|financ|insur|capital|real estate/i, 'financials'], [/health|pharma|biotech|life sci|medical/i, 'healthcare'], [/tech|semicon|software|commun|telecom|media/i, 'technology'], [/energy|chemical|metal|mining|material|industr|machin|aero|electric|utilit|construct|build|packag|paper|rail|road|air|marine|logistic|transport|commercial|professional|trading/i, 'emi'], [/retail|consumer|food|beverage|tobacco|hotel|restaurant|leisure|auto|textile|apparel|household|distrib/i, 'consumer']];
+// How the data provider's sector names line up with the S&P's.
+const INDUSTRY = [[/real estate|reit/i, 'realestate'], [/health|pharma|biotech|life sci/i, 'healthcare'], [/financ|bank|insur/i, 'financials'], [/communication|telecom|media/i, 'communication'], [/technolog|software|semicon/i, 'technology'], [/defensive|staples|food|beverage|tobacco/i, 'staples'], [/cyclical|discretionary|retail|leisure|auto/i, 'discretionary'], [/energy|oil|gas/i, 'energy'], [/utilit/i, 'utilities'], [/material|chemical|mining|steel/i, 'materials'], [/industrial|aerospace|machinery|transport/i, 'industrials']];
 const SPX = 'SPY', EXTRA = ['ESGU', 'IWF'];
 
 /* ============ SAVED DATA ============ */
@@ -539,7 +543,7 @@ let meta = store.get('meta', {}), focus = store.get('focus', {}), facts = store.
 let acct = store.get('acct', null); // starting cash: { date, amount }, or null when cash is not tracked
 let cfg = { key: '', fin: '', name: 'Portfolio Tracker', rf: 4.3, period: '1Y', ...store.get('cfg', {}) };
 if (!['1M', '3M', 'YTD', '1Y', 'All'].includes(cfg.period)) cfg.period = '1Y';
-let ui = { sort: 'value', dir: -1, news: 'all', adv: false, month: false }, errors = {}, general = {}, status = {}, G;
+let ui = { sort: 'value', dir: -1, news: 'all', month: false }, errors = {}, general = {}, status = {}, G;
 const today = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); };
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const dfmt = (d, o) => new Date(d + 'T00:00:00Z').toLocaleDateString('en-US', { timeZone: 'UTC', ...o });
@@ -570,7 +574,7 @@ function build() {
   }
 }
 const sl = (days, r) => slice(days, r, today());
-const covers = (days, r) => days.length && (r === 'All' || days[0].date <= cutFor(r, today()));
+const covers = (days, r) => days.length && (r === 'All' || days[0].date <= shiftDate(cutFor(r, today()), { days: 1 }));
 
 /* ============ PRICES: Twelve Data (free plan: 8 requests a minute) ============ */
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -672,8 +676,6 @@ const T = {
   beta: 'How much the portfolio moves with the market. 1.0 moves in step; below 1 swings less; above 1 swings more. The line shows each 60-day stretch.',
   sharpe: () => `Return earned for the risk taken. It subtracts a ${cfg.rf}% risk-free rate (change it in Settings), then divides by volatility. Above 1 is generally considered good.`,
   dd: 'The biggest drop from a high point to a later low point in this period.',
-  vol: 'How much returns swing over a year. A higher number means a bumpier ride.',
-  conc: 'The share of the portfolio in its largest sector. A high number means one sector drives most of the results.',
   ret: 'Time-weighted return: adding or withdrawing money does not count as a gain or loss. Dividends, fees and taxes are not included.',
   weight: 'How much of the whole portfolio is in this holding.',
   value: 'What the shares are worth at the latest price, plus cash.',
@@ -743,7 +745,7 @@ function paint(id) {
 const mine = (days, n = 'Portfolio') => ({ n, c: '#5E7A38', fill: true, v: days.map(d => d.ret) });
 const spx = days => ({ n: 'S&P 500 (SPY)', c: '#4E708D', dash: '6 4', v: days.map(d => d.bret) });
 function donut() {
-  const parts = Object.keys(SECTORS).filter(k => G.team[k]?.w > 0).map(k => ({ k, w: G.team[k].w, n: SECTORS[k].name, c: SECTORS[k].color })).concat(G.cash > 0 && G.value ? [{ k: 'trades', w: G.cash / G.value * 100, n: 'Cash', c: '#8A958D' }] : []), C = 2 * Math.PI * 58; let off = 0;
+  const parts = Object.keys(SECTORS).filter(k => G.team[k]?.w > 0).map(k => ({ k, w: G.team[k].w, n: SECTORS[k].name, c: SECTORS[k].color })).sort((a, b) => b.w - a.w).concat(G.cash > 0 && G.value ? [{ k: 'trades', w: G.cash / G.value * 100, n: 'Cash', c: '#8A958D' }] : []), C = 2 * Math.PI * 58; let off = 0;
   const arcs = parts.map(p => { const len = p.w / 100 * C, a = `<circle cx="80" cy="80" r="58" fill="none" stroke="${p.c}" stroke-width="24" stroke-dasharray="${Math.max(.5, len - (parts.length > 1 ? 2 : 0))} ${C}" stroke-dashoffset="${-off}" transform="rotate(-90 80 80)"><title>${esc(p.n)} ${p.w.toFixed(1)}%</title></circle>`; off += len; return a; }).join('');
   return `<div class="donut"><svg viewBox="0 0 160 160" role="img" aria-label="Allocation by sector">${arcs}<text x="80" y="80" text-anchor="middle" font-size="24" font-weight="700" fill="#1F2D27">${G.held.length}</text><text x="80" y="98" text-anchor="middle" font-size="12" fill="#5C6B63">holding${G.held.length === 1 ? '' : 's'}</text></svg><ul class="rows">${parts.map(p => `<li><i class="dot" style="background:${p.c}"></i><a class="grow" href="#${p.k}">${esc(p.n)}</a><b>${p.w.toFixed(1)}%</b></li>`).join('')}</ul></div>`;
 }
@@ -819,20 +821,9 @@ const PAGES = {
     const ad = sl(G.all.days, 'All'), ends = ad.filter((x, i) => i === ad.length - 1 || ad[i + 1].date.slice(0, 7) !== x.date.slice(0, 7)).reverse();
     return head('Performance', period()) + notices() + `<div class="stack">${chartCard('perf', 'Portfolio vs. benchmarks', T.ret + ' ESGU holds US companies with higher ESG scores; IWF holds large US growth companies.')}
       <section class="card"><div class="ch"><h2>Returns by period${q('A dash means the portfolio started after that period began.', 'Returns by period')}</h2></div><div class="scroll"><table><thead><tr><th></th>${R.map(r => `<th>${r === 'All' ? 'Since start' : r}</th>`).join('')}</tr></thead><tbody>${table.map(([nm, f]) => `<tr><td>${nm}</td>${R.map(r => `<td>${chip(f(r))}</td>`).join('')}</tr>`).join('')}</tbody></table></div></section>
-      <div class="g3"><section class="card"><div class="ch"><h2>Return by sector${q('Time-weighted return of the holdings in each sector over the selected period, or since the first trade in that sector if later.', 'Return by sector')}</h2></div>${teams.length ? `<ul class="rows">${teams.map(t => `<li><a href="#${t.k}" style="width:92px">${esc(SECTORS[t.k].name)}</a><div class="zero"><i style="background:${t.r < 0 ? '#A4483B' : '#5E7A38'};left:${t.r < 0 ? z + t.r / (hi - lo || 1) * 100 : z}%;width:${Math.abs(t.r) / (hi - lo || 1) * 100}%"></i><u style="left:${z}%"></u></div><b style="width:62px;text-align:right">${signed(t.r, '%')}</b></li>`).join('')}</ul>` : needPrices()}</section>
-      <section class="card"><div class="ch"><h2>Best holdings${q('Share price change over the selected period for stocks held now. It can start before they were bought.', 'Best holdings')}</h2></div>${list(best)}</section><section class="card"><div class="ch"><h2>Worst holdings${q('Share price change over the selected period for stocks held now. It can start before they were bought.', 'Worst holdings')}</h2></div>${mv.length === 1 ? empty('Add a second holding to compare.') : list(worst)}</section></div>
+      <section class="card"><div class="ch"><h2>Return by sector${q('Time-weighted return of the holdings in each sector over the selected period, or since the first trade in that sector if later.', 'Return by sector')}</h2></div>${teams.length ? `<ul class="rows">${teams.map(t => `<li><a href="#${t.k}" style="width:170px">${esc(SECTORS[t.k].name)}</a><div class="zero"><i style="background:${t.r < 0 ? '#A4483B' : '#5E7A38'};left:${t.r < 0 ? z + t.r / (hi - lo || 1) * 100 : z}%;width:${Math.abs(t.r) / (hi - lo || 1) * 100}%"></i><u style="left:${z}%"></u></div><b style="width:62px;text-align:right">${signed(t.r, '%')}</b></li>`).join('')}</ul>` : needPrices()}</section>
+      <div class="g2"><section class="card"><div class="ch"><h2>Best holdings${q('Share price change over the selected period for stocks held now. It can start before they were bought.', 'Best holdings')}</h2></div>${list(best)}</section><section class="card"><div class="ch"><h2>Worst holdings${q('Share price change over the selected period for stocks held now. It can start before they were bought.', 'Worst holdings')}</h2></div>${mv.length === 1 ? empty('Add a second holding to compare.') : list(worst)}</section></div>
       ${ok ? `<section class="card"><details data-k="month" ${ui.month ? 'open' : ''}><summary>Month by month</summary><div class="scroll"><table><thead><tr><th>Date</th><th>Value</th><th>Cost of shares held</th><th>Return since start</th><th>S&P 500 since start</th></tr></thead><tbody>${ends.map(x => `<tr><td>${nice(x.date)}</td><td>${money(x.value)}</td><td>${money(x.cost)}</td><td>${pct(x.ret)}</td><td>${has(x.bret) ? pct(x.bret) : '–'}</td></tr>`).join('')}</tbody></table></div></details></section>` : ''}</div>`;
-  } },
-  risk: { n: 'Risk', html() {
-    if (!trades.length) return start('Risk');
-    const ok = G.hasHist, d = ok ? sl(G.all.days, cfg.period) : [], r = riskStats(d, cfg.rf), top = Object.entries(G.team).sort((a, b) => b[1].w - a[1].w)[0], hs = G.held.filter(h => hist[h.s]).slice(0, 8), cut = cutFor('1Y', today());
-    setTimeout(() => lineChart('dd', d, [{ n: 'Below previous high', c: '#A4483B', fill: true, v: r.dd }], '%'));
-    const V = (v, f) => has(v) ? f(v) : '–';
-    return head('Risk', period()) + notices() + `<div class="stack"><div class="g4">${metric('Beta', T.beta, V(r.beta, v => v.toFixed(2)), r.betaTrend, '#4E708D')}${metric('Volatility', T.vol, V(r.vol, v => v.toFixed(1) + '%'))}${metric('Max drawdown', T.dd, V(r.maxDD, v => v.toFixed(1) + '%'))}${metric('Largest sector', T.conc, top?.[1].w ? `${top[1].w.toFixed(0)}% <span class="small muted">${esc(SECTORS[top[0]].name)}</span>` : '–')}</div>
-      ${ok && r.n < RISK_MIN ? `<p class="muted">Beta, volatility and Sharpe need at least ${RISK_MIN} trading days. Choose a longer period, or check back once you have more history.</p>` : ''}
-      ${chartCard('dd', 'Distance below previous high', 'How far the portfolio was below its best level so far in this period. At 0% it is at a new high.')}
-      <section class="card"><details data-k="adv" ${ui.adv ? 'open' : ''}><summary>Advanced</summary><div class="g3" style="margin-top:16px"><div>${lab('Bad day (95% VaR)', 'On 95% of days in this period, the loss was smaller than this. It describes the past, not a limit on future losses.')}<div class="num">${V(r.var95, v => v.toFixed(2) + '%')}</div><p class="small muted">${has(r.var95) ? `About ${money(Math.abs(Math.min(0, r.var95)) / 100 * G.value)} today` : 'Needs 60 trading days'}</p></div><div>${lab('Average very bad day (CVaR)', 'The average loss on the worst 5% of days in this period.')}<div class="num">${V(r.cvar95, v => v.toFixed(2) + '%')}</div></div><div>${lab('Sharpe ratio', T.sharpe())}<div class="num">${V(r.sharpe, v => v.toFixed(2))}</div></div></div>
-      ${hs.length > 1 ? `<div style="margin-top:20px">${lab('Correlation, past year', 'How closely two holdings move together. 1 means in step, 0 means unrelated, below 0 means opposite. Lower numbers mean better spread of risk. Shows the eight largest holdings.')}<div class="scroll" style="margin-top:8px"><table class="corr"><thead><tr><th></th>${hs.map(h => `<th>${esc(h.s)}</th>`).join('')}</tr></thead><tbody>${hs.map((a, i) => `<tr><th>${esc(a.s)}</th>${hs.map((b, j) => { const c = i === j ? 1 : correlation(hist[a.s], hist[b.s], cut); return has(c) ? `<td style="background:rgba(${c < 0 ? '164,72,59' : '78,112,141'},${(Math.abs(c) * .55).toFixed(2)})">${c.toFixed(2)}</td>` : '<td>–</td>'; }).join('')}</tr>`).join('')}</tbody></table></div></div>` : ''}</details></section></div>`;
   } },
   news: { n: 'News', html() {
     if (!trades.length) return start('News');
@@ -843,8 +834,7 @@ const PAGES = {
 const px = v => v < 1 ? usdPx.format(v) : money(v);
 function kindOf(h) {
   if (RATINGS_FIRMS.includes(h.s)) return 'ratings';
-  if (/real estate|reit/i.test(h.industry + ' ' + (facts[h.s]?.sector || ''))) return 'reit';
-  return h.sector === 'financials' ? 'bank' : h.sector;
+  return SECTORS[h.sector].cards;
 }
 function cardMetrics(h) {
   const list = CARD_METRICS[kindOf(h)], m = facts[h.s]?.m; if (!list) return '';
@@ -853,13 +843,13 @@ function cardMetrics(h) {
 function sectorPage(k) {
   const S = SECTORS[k], crumb = `Sectors / ${esc(S.name)}`, t = G.team[k], F = focus[k] || {};
   const body = `<h2>${F.title ? esc(F.title) : 'Sector focus not written yet'}</h2>${F.text ? `<p>${esc(F.text)}</p>` : ''}<button class="link" data-act="focus" data-v="${k}">${F.title || F.text ? 'Edit focus' : 'Write a focus'}</button>`;
-  if (!t || !t.held.length) return head(esc(S.full), '', crumb) + notices() + `<section class="card">${empty(`Nothing is held in ${esc(S.name)} right now. Buy trades appear here by ticker, and you can move a ticker between sectors with Edit on the Holdings page.`, '<button class="primary" data-act="add">Add trade</button>')}</section>`;
+  if (!t || !t.held.length) return head(esc(S.name), '', crumb) + notices() + `<section class="card">${empty(`Nothing is held in ${esc(S.name)} right now. Buy trades appear here by ticker, and you can move a ticker between sectors with Edit on the Holdings page.`, '<button class="primary" data-act="add">Add trade</button>')}</section>`;
   const ok = t.syms.some(s => hist[s]), y = sl(t.days, '1Y').at(-1), full = covers(t.days, '1Y'), d = ok ? sl(t.days, cfg.period) : [], fund = S.funds.join(' + ');
   const subs = {}; t.held.forEach(h => { if (h.industry) subs[h.industry] = (subs[h.industry] || 0) + h.w; }); const sub = Object.entries(subs).sort((a, b) => b[1] - a[1]), shade = ['#C6DE9C', '#A9C3D8', '#E0C489', '#8FB06A', '#7F9BB3', '#D9E2D3'], tot = sub.reduce((a, s) => a + s[1], 0);
   const split = sub.length > 1 ? `<div><div class="lab">Industries</div><div class="split">${sub.slice(0, 6).map((s, i) => `<i style="flex:${s[1]};background:${shade[i]}"></i>`).join('')}</div><ul class="small">${sub.slice(0, 6).map((s, i) => `<li style="display:flex;gap:8px;align-items:center"><i class="dot" style="background:${shade[i]}"></i>${esc(s[0])} ${(s[1] / tot * 100).toFixed(0)}%</li>`).join('')}</ul></div>` : '';
   const months = {}; earnings(t.held).forEach(x => (months[x.e.date.slice(0, 7)] ||= []).push(x)); const nw = newsFor(t.held).slice(0, 6);
   setTimeout(() => lineChart('team', d, [mine(d, `${S.name} holdings`), { ...spx(d), n: S.funds.length > 1 ? `${fund} mix` : fund }], '%'));
-  return head(esc(S.full), period(), crumb) + notices() + `<div class="stack">${hero({ body, side: split, stats: [['Share of portfolio', t.w.toFixed(1) + '%'], [full ? '1Y return' : `Return since ${nice(t.days[0].date)}`, ok ? signed(y.ret, '%') : '–'], ['vs. benchmark', ok && has(y.bret) ? signed(y.ret - y.bret, ' pts') : '–'], ['Holdings', t.held.length]] })}
+  return head(esc(S.name), period(), crumb) + notices() + `<div class="stack">${hero({ body, side: split, stats: [['Share of portfolio', t.w.toFixed(1) + '%'], [full ? '1Y return' : `Return since ${nice(t.days[0].date)}`, ok ? signed(y.ret, '%') : '–'], ['vs. benchmark', ok && has(y.bret) ? signed(y.ret - y.bret, ' pts') : '–'], ['Holdings', t.held.length]] })}
     <div class="hcards">${t.held.map(h => `<article class="card hcard"><div class="top"><div><span class="tk">${esc(h.s)}</span>${h.industry ? ` <span class="tag">${esc(h.industry)}</span>` : ''}<div class="small muted">${esc(h.name)}</div></div><div style="text-align:right"><b>${h.known ? px(h.px) : '–'}</b><div>${chip(h.r1y)}</div></div></div>${spark((hist[h.s]?.c || []).slice(-252), '#5E7A38', true)}
       <dl class="facts"><div><dt>Weight${q(T.weight, 'Weight')}</dt><dd>${h.w.toFixed(1)}%</dd></div><div><dt>Gain on cost</dt><dd>${chip(h.gainPct)}</dd></div><div><dt>Next earnings</dt><dd>${facts[h.s]?.earn && facts[h.s].earn.date >= today() ? `${dfmt(facts[h.s].earn.date, { month: 'short', day: 'numeric' })}` : '–'}</dd></div><div><dt>Covered by</dt><dd>${h.by ? esc(h.by) : '–'}</dd></div></dl>${cardMetrics(h)}<div><button class="link" style="padding-left:0" data-act="info" data-s="${esc(h.s)}" aria-label="Edit details for ${esc(h.s)}">Edit details</button></div></article>`).join('')}</div>
     ${chartCard('team', `${esc(S.name)} vs. benchmark`, `${T.ret} The benchmark is ${S.funds.length > 1 ? `an equal mix of ${S.funds.join(', ')}, rebalanced daily` : fund + (k === 'other' ? ', an S&P 500 fund' : ', a fund that holds the S&P 500 companies in this sector')}.`)}
@@ -940,7 +930,7 @@ const ACT = {
   discard() { if (!confirm('Discard the changes on this device and go back to the published version?')) return; draft.set(null); watching++; delete general.send; say('send'); PUB.sent = []; ACT.refresh(); },
   settings() { $('keyBox').hidden = $('fileBtns').hidden = !!PUB; $('pubNote').hidden = !PUB; $('sName').value = cfg.name; $('sKey').value = cfg.key; $('sFin').value = cfg.fin; $('sRf').value = cfg.rf; $('sCash').value = acct ? acct.amount : ''; $('sStart').value = acct ? acct.date : ''; $('sStart').max = today(); $('setMsg').textContent = ''; $('setDlg').showModal(); },
   info(b) {
-    infoSym = b.dataset.s; $('infoTitle').textContent = `${infoSym} details`; $('iSector').innerHTML = Object.entries(SECTORS).map(([k, s]) => `<option value="${k}">${esc(s.full)}</option>`).join(''); $('iSector').value = sectorOf(infoSym);
+    infoSym = b.dataset.s; $('infoTitle').textContent = `${infoSym} details`; $('iSector').innerHTML = Object.entries(SECTORS).map(([k, s]) => `<option value="${k}">${esc(s.name)}</option>`).join(''); $('iSector').value = sectorOf(infoSym);
     $('iBy').value = meta[infoSym]?.by || ''; $('iPriceWrap').hidden = !!hist[infoSym]; $('iPrice').value = manual[infoSym]?.price || ''; $('infoMsg').textContent = ''; $('infoDlg').showModal();
   },
   focus(b) { focusKey = b.dataset.v; const f = focus[focusKey] || {}; $('focusTitle').textContent = `${SECTORS[focusKey].name} focus`; $('cTitle').value = f.title || ''; $('cText').value = f.text || ''; $('focusDlg').showModal(); },
