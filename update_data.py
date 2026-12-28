@@ -7,7 +7,7 @@ Repository secrets:
   TWELVE_DATA_KEY  prices (required)
   TRADE_PASSWORD   what you type on the site to enter trades; at least 14 characters (required)
   TRADE_TOKEN      a GitHub token that can only run this workflow; needed to enter trades on the site
-  ALPHA_VANTAGE_KEY  news, earnings dates and company metrics (optional)
+  ALPHA_VANTAGE_KEY  earnings dates, company names, and backup news (optional; the main news source needs no key)
 Repository variables (optional):
   ALPHA_VANTAGE_DAILY  requests a day your Alpha Vantage key allows, if more than the free 25
   MARKET_DATA_PUBLIC  set to yes once your price and news providers allow public display.
@@ -15,7 +15,8 @@ Repository variables (optional):
 
 What is public:  _site/data.json. What needs the password:  _site/data.enc (encrypted).
 """
-import base64, csv, datetime as dt, hashlib, io, json, os, re, shutil, sys, time, urllib.error, urllib.parse, urllib.request
+import base64, csv, datetime as dt, email.utils, hashlib, io, json, os, re, shutil, sys, time, urllib.error, urllib.parse, urllib.request
+import xml.etree.ElementTree as ET
 from zoneinfo import ZoneInfo
 from cryptography.exceptions import InvalidTag
 from cryptography.hazmat.primitives import hashes
@@ -216,9 +217,34 @@ def all_prices(portfolio, old, key):
     return out, missing
 
 
-# ---------- company facts from Alpha Vantage (free plan: 25 requests a day) ----------
+# ---------- news from Nasdaq's RSS feeds (no key, no daily limit) ----------
+def nasdaq_news(symbol):
+    """Recent articles about one ticker, or None if the feed did not answer."""
+    text = get_text("https://www.nasdaq.com/feed/rssoutbound?" + urllib.parse.urlencode({"symbol": symbol}), 20)
+    time.sleep(1)
+    try:
+        items = ET.fromstring((text or "").strip()).iter("item")
+    except ET.ParseError:
+        return None
+    found = []
+    for item in items:
+        # Tags such as {http://...}creator become plain names.
+        x = {e.tag.split("}")[-1]: (e.text or "").strip() for e in item}
+        try:
+            t = int(email.utils.parsedate_to_datetime(x["pubDate"]).timestamp())
+        except (KeyError, TypeError, ValueError):
+            continue
+        if x.get("title") and re.match(r"https?://", x.get("link", ""), re.I):
+            broad = len(set(re.findall(r"[A-Z.]+", x.get("tickers", "")))) > 8  # market round-ups name dozens of tickers
+            found.append((broad, {"h": x["title"][:220], "u": x["link"], "src": (x.get("creator") or "Nasdaq")[:40], "t": t}))
+    recent = [f for f in found if f[1]["t"] > NOW / 1000 - 14 * 86400]
+    own = [a for broad, a in recent if not broad]
+    return sorted(own if len(own) > 2 else [a for _, a in recent], key=lambda a: -a["t"])[:8]
+
+
+# ---------- earnings dates, names and backup news from Alpha Vantage (free plan: 25 requests a day) ----------
 class Alpha:
-    """Counts requests so the daily limit is never passed, and stops asking once the service says no."""
+    """Counts requests so the daily limit is never passed, waits when asked to slow down, and stops when told to."""
 
     def __init__(self, key, used):
         day = TODAY.isoformat()
@@ -228,35 +254,42 @@ class Alpha:
             self.limit = max(1, int(os.environ.get("ALPHA_VANTAGE_DAILY") or 25)) - 1
         except ValueError:
             self.limit = 24
-        self.open = True
+        self.open, self.note = bool(key), "ok" if key else "no key"
+
+    def close(self, note, message):
+        self.open, self.note = False, note
+        print(message)
 
     def ask(self, function, **params):
         """Returns the reply as text, or None. Replies can repeat the key, so they are never printed."""
-        if not self.open or self.used >= self.limit:
-            return None
-        self.used += 1
         url = "https://www.alphavantage.co/query?" + urllib.parse.urlencode({"function": function, **params, "apikey": self.key})
-        text = get_text(url)
-        time.sleep(1.5)
-        if text and text.lstrip().startswith("{"):
-            try:
-                reply = json.loads(text)
-            except ValueError:
+        for wait in (15, 30, 0):
+            if not self.open or self.used >= self.limit:
                 return None
-            if "Error Message" in reply and "apikey" in str(reply["Error Message"]).lower():
-                print("::warning::Alpha Vantage did not accept ALPHA_VANTAGE_KEY, so news and company data were not updated.")
-                self.open = False
-                return None
-            if "Note" in reply or "Information" in reply and "feed" not in reply:
-                print("Alpha Vantage's limit is reached for today. The rest will follow on the next run.")
-                self.open = False
-                return None
-        return text
+            self.used += 1
+            text = get_text(url)
+            time.sleep(3)
+            reply = parse(text) if text and text.lstrip().startswith("{") else {}
+            said = " ".join(str(reply.get(k) or "") for k in ("Information", "Note", "Error Message")).lower().strip()
+            if not said:
+                return text
+            if "apikey" in said and "invalid" in said:
+                self.close("key not accepted", "::warning::Alpha Vantage did not accept ALPHA_VANTAGE_KEY, so earnings dates and names were not updated.")
+            elif "per second" in said or "sparingly" in said:  # too fast, which is not the same as out of requests
+                if wait:
+                    time.sleep(wait)
+                else:
+                    self.close("too fast", "Alpha Vantage kept asking for a slower pace. The rest will follow on the next run.")
+            elif "error message" in {k.lower() for k in reply}:
+                return None  # this one request was not valid, such as an unknown ticker
+            else:
+                self.close("refused", "Alpha Vantage's limit is reached for now. The rest will follow on the next run.")
+        return None
 
 
-def get_text(url):
+def get_text(url, timeout=40):
     try:
-        with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "portfolio-dashboard"}), timeout=40) as r:
+        with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (compatible; portfolio-dashboard)"}), timeout=timeout) as r:
             return r.read().decode("utf-8", "replace")
     except (OSError, ValueError):
         return None
@@ -279,20 +312,13 @@ def number(x):
 
 
 def overview(f, o):
-    """Name, industry and metrics. Alpha Vantage gives percentages as fractions, such as 0.25 for 25%."""
+    """Name, sector and industry of one company."""
     tidy = lambda x: "" if str(x) in ("None", "-") else re.sub(r"\bReit\b", "REIT", str(x or "").title())[:60]
     f["name"], f["industry"], f["sector"] = str(o.get("Name") or "")[:80], tidy(o.get("Industry")), tidy(o.get("Sector"))
-    n = {k: number(v) for k, v in o.items()}
-    pct = lambda k: None if n.get(k) is None else n[k] * 100
-    sales, gross = n.get("RevenueTTM"), n.get("GrossProfitTTM")
-    m = {"pe": n.get("PERatio"), "pb": n.get("PriceToBookRatio"), "ev": n.get("EVToEBITDA"), "sales": n.get("EVToRevenue"),
-         "roe": pct("ReturnOnEquityTTM"), "yield": pct("DividendYield"), "opm": pct("OperatingMarginTTM"), "npm": pct("ProfitMargin"),
-         "growth": pct("QuarterlyRevenueGrowthYOY"), "gm": gross / sales * 100 if gross and sales else None}
-    f["m"] = {k: round(v, 3) for k, v in m.items() if v is not None}
 
 
 def company_facts(symbols, old, key):
-    facts = {s: dict((old.get("facts") or {}).get(s) or {}) for s in symbols}
+    facts = {s: {k: v for k, v in ((old.get("facts") or {}).get(s) or {}).items() if k != "m"} for s in symbols}
     was = old.get("alpha") or {}
     api = Alpha(key, was)
     plain = {s.replace(".", "-"): s for s in symbols}  # Alpha Vantage writes BRK.B as BRK-B
@@ -306,15 +332,33 @@ def company_facts(symbols, old, key):
             asked, dates = NOW, {}
             for row in csv.DictReader(io.StringIO(text)):
                 s, day = plain.get(row.get("symbol")), row.get("reportDate") or ""
+                if s and row.get("name") and not facts[s].get("name"):
+                    facts[s]["name"] = row["name"][:80]
                 if s and re.fullmatch(r"\d{4}-\d\d-\d\d", day) and day >= TODAY.isoformat() and day < dates.get(s, ("9",))[0]:
                     dates[s] = (day, str(row.get("timeOfTheDay") or "").lower())
             for s, f in facts.items():
                 when = {"pre-market": "before the market opens", "post-market": "after the market closes"}
                 f["earn"] = {"date": dates[s][0], "hour": when.get(dates[s][1], "")} if s in dates else None
 
-    # Then whatever has waited longest: company figures every 10 days, news about every 2 days.
+    # News for every holding, unless it was fetched a few hours ago.
+    quiet = heard = 0
+    for s, f in facts.items():
+        if hours(f, "gotNews") < 10 and not EVENING:
+            continue
+        got = nasdaq_news(s)
+        if got is None:
+            quiet += 1
+            if quiet == 4 and not heard:
+                break  # the feed is not answering at all
+            continue
+        heard += 1
+        if got:
+            f["news"], f["gotNews"] = got + [y for y in f.get("news") or [] if y["u"] not in {a["u"] for a in got}], NOW
+    print(f"News: {heard} feeds read" + (f", {quiet} did not answer." if quiet else "."))
+
+    # Then Alpha Vantage: names and sectors once a month, and news only where the feed above gave none for two days.
     jobs = [(f.get(k) or 0, i, k, s) for i, (s, f) in enumerate(facts.items()) if s not in FUNDS
-            for k, age in (("gotFigures", 240), ("gotNews", 40)) if hours(f, k) > age]
+            for k, age in (("gotFigures", 720), ("gotNews", 40)) if hours(f, k) > age]
     done = 0
     for _, _, kind, s in sorted(jobs):
         f, code = facts[s], s.replace(".", "-")
@@ -345,9 +389,9 @@ def company_facts(symbols, old, key):
         f[kind] = NOW
         done += 1
     for f in facts.values():
-        f["news"] = sorted((y for y in f.get("news") or [] if y["t"] > NOW / 1000 - 14 * 86400), key=lambda y: -y["t"])[:8]
+        f["news"] = sorted((y for y in f.get("news") or [] if y["t"] > NOW / 1000 - 14 * 86400), key=lambda y: -y["t"])[:12]
     print(f"Company data: {done} lookups done, {len(jobs) - done} left for later runs.")
-    return facts, {"day": api.day, "used": api.used, "calendar": asked}
+    return facts, {"day": api.day, "used": api.used, "calendar": asked, "note": api.note, "feeds": [heard, quiet]}
 
 
 def build():
@@ -361,7 +405,7 @@ def build():
         portfolio = check(f.read())
     old = last_published(password)
     hist, missing = all_prices(portfolio, old.get("hist") or {}, price_key)
-    facts, alpha = company_facts(shares_held(portfolio["trades"]), old, news_key) if news_key else ({}, {})
+    facts, alpha = company_facts(shares_held(portfolio["trades"]), old, news_key)
     market = {"hist": hist, "facts": facts, "missing": missing, "alpha": alpha}
     public = os.environ.get("MARKET_DATA_PUBLIC", "").strip().lower() == "yes"
     os.makedirs("_site", exist_ok=True)

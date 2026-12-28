@@ -87,7 +87,7 @@ svg.spark { display: block; width: 100%; overflow: visible; }
 .news a { color: var(--ink); text-decoration: none; font-weight: 500; overflow-wrap: anywhere; } .news a:hover { text-decoration: underline; } .news .meta { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; margin-top: 3px; }
 .zero { position: relative; flex: 1; height: 14px; } .zero i { position: absolute; top: 2px; height: 10px; border-radius: 3px; } .zero u { position: absolute; top: 0; bottom: 0; width: 1px; background: #B9C2B4; }
 .hcards { display: grid; gap: 16px; grid-template-columns: repeat(auto-fill, minmax(310px, 1fr)); }
-.hcard { display: grid; gap: 12px; align-content: start; } .hcard .top { display: flex; justify-content: space-between; gap: 12px; } .hcard .tk { font-size: 1.15rem; font-weight: 700; } .hcard svg.spark { height: 44px; }
+.hcard { display: grid; gap: 12px; align-content: start; } .hcard .top { display: flex; justify-content: space-between; gap: 12px; } .hcard .tk { font-size: 1.15rem; font-weight: 700; }
 .facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px 14px; border-top: 1px solid var(--line); padding-top: 11px; } .facts dt { font-size: .8125rem; color: var(--muted); display: flex; gap: 5px; align-items: center; } .facts dd { font-weight: 600; }
 .scroll { overflow-x: auto; } table { width: 100%; border-collapse: collapse; }
 th, td { padding: 10px; text-align: right; white-space: nowrap; border-bottom: 1px solid var(--line); } th { font-size: .8125rem; font-weight: 500; color: var(--muted); }
@@ -120,6 +120,7 @@ input, select, textarea { width: 100%; min-height: 40px; border: 1px solid #CBD2
 .hero.band { grid-template-columns: repeat(4, minmax(0, 1fr)); padding: 20px 26px; align-items: start; }
 .band b { display: block; font-size: 1.75rem; line-height: 1.3; font-weight: 700; letter-spacing: -.01em; } .band .up { color: #C6DE9C; } .band .down { color: #F4B8AE; }
 @media (max-width: 620px) { .hero.band { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; } .band b { font-size: 1.4rem; } }
+.chart.mini { height: 96px; } .mini .ctip { top: auto; bottom: calc(100% + 2px); z-index: 5; }
 </style>
 </head>
 <body>
@@ -135,7 +136,7 @@ input, select, textarea { width: 100%; min-height: 40px; border: 1px solid #CBD2
       <button data-act="settings">Settings</button>
       <button data-act="lock" id="lockBtn" hidden>Lock</button>
       <p id="status" role="status"></p>
-      <p id="credit" hidden>Prices: data provided by <a href="https://twelvedata.com" target="_blank" rel="noopener">Twelve Data</a>. News and company data: <a href="https://www.alphavantage.co" target="_blank" rel="noopener">Alpha Vantage</a>.</p>
+      <p id="credit" hidden>Prices: data provided by <a href="https://twelvedata.com" target="_blank" rel="noopener">Twelve Data</a>. News: <a href="https://www.nasdaq.com" target="_blank" rel="noopener">Nasdaq.com</a>. Earnings dates: <a href="https://www.alphavantage.co" target="_blank" rel="noopener">Alpha Vantage</a>.</p>
     </div>
   </aside>
   <main id="page" tabindex="-1"></main>
@@ -165,7 +166,6 @@ input, select, textarea { width: 100%; min-height: 40px; border: 1px solid #CBD2
   <h2 id="infoTitle"></h2>
   <form id="infoForm" novalidate>
     <label>Sector<select id="iSector"></select></label>
-    <label>Covered by (optional)<input id="iBy" maxlength="60" autocomplete="off"></label>
     <label id="iPriceWrap">Current price<input id="iPrice" inputmode="decimal" autocomplete="off" placeholder="$"></label>
     <p class="msg" id="infoMsg" role="alert"></p>
     <div class="btns"><button type="button" data-act="close">Cancel</button><button class="primary">Save</button></div>
@@ -461,48 +461,20 @@ function alongside(days, h) {
 /* ============ END CALCULATIONS ============ */
 
 /* ============ THINGS YOU CAN EDIT ============ */
-// The 11 S&P 500 (GICS) sectors: name, chart color, the sector fund each is compared with, and which metrics its cards show.
+// The 11 S&P 500 (GICS) sectors: name, chart color, and the sector fund each is compared with.
 const SECTORS = {
-  communication: { name: 'Communication Services', color: '#8C6BA8', funds: ['XLC'], cards: 'growth' },
-  discretionary: { name: 'Consumer Discretionary', color: '#5E7A38', funds: ['XLY'], cards: 'consumer' },
-  staples:       { name: 'Consumer Staples', color: '#B5CF8A', funds: ['XLP'], cards: 'consumer' },
-  energy:        { name: 'Energy', color: '#A4483B', funds: ['XLE'], cards: 'industrial' },
-  financials:    { name: 'Financials', color: '#2F4F6B', funds: ['XLF'], cards: 'bank' },
-  healthcare:    { name: 'Health Care', color: '#7FB3C8', funds: ['XLV'], cards: 'healthcare' },
-  industrials:   { name: 'Industrials', color: '#4E708D', funds: ['XLI'], cards: 'industrial' },
-  technology:    { name: 'Information Technology', color: '#B08A3E', funds: ['XLK'], cards: 'growth' },
-  materials:     { name: 'Materials', color: '#D9A779', funds: ['XLB'], cards: 'industrial' },
-  realestate:    { name: 'Real Estate', color: '#2E7D74', funds: ['XLRE'], cards: 'reit' },
-  utilities:     { name: 'Utilities', color: '#E0C24F', funds: ['XLU'], cards: 'industrial' },
-  other:         { name: 'Funds & other', color: '#C3D0DB', funds: ['SPY'], cards: '' }
-};
-// The four metrics on each holding card, by kind of company. Swap any name for another one listed in METRICS.
-const CARD_METRICS = {
-  bank:       ['pb', 'roe', 'yield', 'pe'],
-  ratings:    ['pe', 'opm', 'growth', 'yield'],
-  reit:       ['yield', 'pb', 'ev', 'return1y'],
-  growth:     ['growth', 'gm', 'peOrSales', 'npm'],
-  healthcare: ['growth', 'gm', 'pe', 'opm'],
-  consumer:   ['growth', 'opm', 'pe', 'yield'],
-  industrial: ['ev', 'opm', 'growth', 'yield']
-};
-const RATINGS_FIRMS = ['MCO', 'SPGI', 'MSCI', 'FDS', 'MORN'];
-const X = v => v.toFixed(1) + 'x', P = v => v.toFixed(1) + '%';
-const pick = (m, ...k) => k.map(x => m[x]).find(v => typeof v === 'number' && isFinite(v));
-const METRICS = {
-  pe:     { n: 'P/E', f: X, get: m => pick(m, 'pe', 'peTTM', 'peBasicExclExtraTTM'), t: 'Share price divided by the past year of profit per share. Higher means investors pay more for each dollar earned.' },
-  pb:     { n: 'P/B', f: X, get: m => pick(m, 'pb', 'pbQuarterly', 'pbAnnual'), t: 'Share price compared with the company\'s net assets per share. Useful for banks, whose assets are mostly financial.' },
-  roe:    { n: 'ROE', f: P, get: m => pick(m, 'roe', 'roeTTM', 'roeRfy'), t: 'Return on equity: yearly profit as a share of what owners have invested in the company.' },
-  yield:  { n: 'Dividend yield', f: P, get: m => pick(m, 'yield', 'currentDividendYieldTTM', 'dividendYieldIndicatedAnnual'), t: 'Yearly dividends as a percentage of the share price.' },
-  opm:    { n: 'Operating margin', f: P, get: m => pick(m, 'opm', 'operatingMarginTTM'), t: 'How much of each sales dollar is left after running the business, before interest and tax.' },
-  gm:     { n: 'Gross margin', f: P, get: m => pick(m, 'gm', 'grossMarginTTM'), t: 'How much of each sales dollar is left after the direct cost of making the product.' },
-  growth: { n: 'Revenue growth', f: P, get: m => pick(m, 'growth', 'revenueGrowthTTMYoy'), t: 'Sales in the latest reported quarter compared with the same quarter a year earlier.' },
-  ev:     { n: 'EV/EBITDA', f: X, get: m => pick(m, 'ev', 'evEbitdaTTM'), t: 'The whole company\'s price, debt included, compared with its yearly cash-like earnings. Handy for companies with heavy equipment.' },
-  debt:   { n: 'Debt/equity', f: v => v.toFixed(2), get: m => pick(m, 'totalDebt/totalEquityQuarterly', 'totalDebt/totalEquityAnnual'), t: 'How much the company has borrowed for each dollar its owners have in it.' },
-  fcf:    { n: 'Free cash flow margin', f: P, get: m => { const s = pick(m, 'psTTM'), c = pick(m, 'pfcfShareTTM'); return s && c ? s / c * 100 : undefined; }, t: 'How much of each sales dollar becomes spare cash. Worked out from two reported ratios: price/sales divided by price/free cash flow.' },
-  npm:    { n: 'Profit margin', f: P, get: m => pick(m, 'npm'), t: 'How much of each sales dollar is left as profit after every cost, including tax.' },
-  sales:  { n: 'EV/Sales', f: X, get: m => pick(m, 'sales', 'evRevenueTTM'), t: 'The whole company\'s price compared with yearly sales. Used here because the company has no P/E, usually because it is not profitable.' },
-  return1y: { n: '1Y return', f: P, t: 'Change in the share price over the past year, without dividends.' }
+  communication: { name: 'Communication Services', color: '#8C6BA8', funds: ['XLC'] },
+  discretionary: { name: 'Consumer Discretionary', color: '#5E7A38', funds: ['XLY'] },
+  staples:       { name: 'Consumer Staples', color: '#B5CF8A', funds: ['XLP'] },
+  energy:        { name: 'Energy', color: '#A4483B', funds: ['XLE'] },
+  financials:    { name: 'Financials', color: '#2F4F6B', funds: ['XLF'] },
+  healthcare:    { name: 'Health Care', color: '#7FB3C8', funds: ['XLV'] },
+  industrials:   { name: 'Industrials', color: '#4E708D', funds: ['XLI'] },
+  technology:    { name: 'Information Technology', color: '#B08A3E', funds: ['XLK'] },
+  materials:     { name: 'Materials', color: '#D9A779', funds: ['XLB'] },
+  realestate:    { name: 'Real Estate', color: '#2E7D74', funds: ['XLRE'] },
+  utilities:     { name: 'Utilities', color: '#E0C24F', funds: ['XLU'] },
+  other:         { name: 'Funds & other', color: '#C3D0DB', funds: ['SPY'] }
 };
 // Starting sector for common tickers. Any ticker can be changed with Edit on the Holdings page.
 const KNOWN = {
@@ -556,7 +528,7 @@ function build() {
   const cut1y = cutFor('1Y', today());
   const held = all.syms.map(s => {
     const sh = posShares(all.pos[s]), cost = posCost(all.pos[s]), px = all.px[s], known = !!(hist[s] || manual[s]);
-    return { s, sh, cost, px, known, value: sh * px, avg: cost / sh, gain: known ? sh * px - cost : null, gainPct: known ? (sh * px / cost - 1) * 100 : null, w: value ? sh * px / value * 100 : 0, r1y: priceReturn(hist[s], cut1y), sector: sectorOf(s), name: facts[s]?.name || '', industry: facts[s]?.industry || '', by: meta[s]?.by || '' };
+    return { s, sh, cost, px, known, value: sh * px, avg: cost / sh, gain: known ? sh * px - cost : null, gainPct: known ? (sh * px / cost - 1) * 100 : null, w: value ? sh * px / value * 100 : 0, r1y: priceReturn(hist[s], cut1y), sector: sectorOf(s), name: facts[s]?.name || '', industry: facts[s]?.industry || '', bought: trades.reduce((a, t) => t.sym === s && t.type === 'buy' && (!a || t.date < a) ? t.date : a, '') };
   }).filter(h => h.sh > EPS).sort((a, b) => b.value - a.value);
   G = { all, last, value, held, cash: acct ? last?.cost != null ? last.cash : acct.amount : null, from: all.days[0]?.date, priced: all.syms.length > 0 && held.every(h => h.known), cost: last?.cost || 0, realized: Object.values(all.pos).reduce((a, p) => a + p.realized, 0), hasHist: all.syms.some(s => hist[s]), team: {} };
   for (const k in SECTORS) {
@@ -700,20 +672,21 @@ let charts = {};
 function lineChart(id, days, series, unit) { charts[id] = [days, series, unit]; paint(id); }
 function paint(id) {
   const box = $(id); if (!box) return; const [days, all, unit] = charts[id], live = all.filter(s => s.v.some(has)), isP = unit === '%';
-  if (days.length < 2 || !live.length) { box.innerHTML = needPrices(); box.style.height = 'auto'; return; }
+  if (days.length < 2 || !live.length) { if (box.classList.contains('mini')) return; box.innerHTML = needPrices(); box.style.height = 'auto'; return; }
   $(id + 'L').innerHTML = live.map(s => `<span><svg viewBox="0 0 22 8" aria-hidden="true"><path d="M0 4H22" stroke="${s.c}" stroke-width="2.5" stroke-dasharray="${s.dash || ''}"/></svg>${esc(s.n)}</span>`).join('');
-  const W = box.clientWidth, H = box.clientHeight, L = 50, R = W > 420 ? 62 : 8, TP = 10, B = 26, vals = live.flatMap(s => s.v.filter(has));
+  const W = box.clientWidth, H = box.clientHeight, mini = box.classList.contains('mini'), L = mini ? 5 : 50, R = mini ? 5 : W > 420 ? 62 : 8, TP = mini ? 6 : 10, B = mini ? 6 : 26, vals = live.flatMap(s => s.v.filter(has));
   let lo = Math.min(...(isP ? [0] : []), ...vals), hi = Math.max(...(isP ? [0] : []), ...vals); if (hi - lo < 1e-6) { hi += 1; lo -= isP ? 1 : 0; }
   const raw = (hi - lo) / 4, mag = 10 ** Math.floor(Math.log10(raw)), step = [1, 2, 2.5, 5, 10].map(m => m * mag).find(s => s >= raw * .999);
-  lo = Math.floor(lo / step + 1e-9) * step; hi = Math.ceil(hi / step - 1e-9) * step;
+  if (!mini) lo = Math.floor(lo / step + 1e-9) * step; if (!mini) hi = Math.ceil(hi / step - 1e-9) * step;
   const t = days.map(d => Date.parse(d.date)), t0 = t[0], t1 = t.at(-1), x = i => L + (t[i] - t0) / (t1 - t0) * (W - L - R), y = v => TP + (hi - v) / (hi - lo) * (H - TP - B);
   const f = v => !has(v) ? '–' : isP ? pct(v) : money(v); let g = '';
-  for (let i = 0; i <= Math.round((hi - lo) / step); i++) {
+  if (mini) g = `<line x1="${L}" x2="${W - R}" y1="${y(0)}" y2="${y(0)}" stroke="#CBD3C6"/>`;
+  else for (let i = 0; i <= Math.round((hi - lo) / step); i++) {
     const v = lo + i * step, z = Math.abs(v) < step / 1e3;
     g += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="${isP && z ? '#AEB8A9' : '#E8ECE4'}"/><text x="${L - 8}" y="${y(v) + 4}" text-anchor="end">${isP ? +(z ? 0 : v).toFixed(2) + '%' : Math.max(hi, -lo) >= 1e4 ? usd0.format(v) : '$' + (+v.toFixed(2)).toLocaleString('en-US')}</text>`;
   }
   const n = Math.max(2, Math.min(6, Math.floor(W / 125))), long = t1 - t0 > 300 * 864e5; let prev = '';
-  for (let i = 0; i < n; i++) { const s = dfmt(new Date(t0 + (t1 - t0) * i / (n - 1)).toISOString().slice(0, 10), long ? { month: 'short', year: 'numeric' } : { month: 'short', day: 'numeric' }); if (s !== prev) g += `<text x="${L + (W - L - R) * i / (n - 1)}" y="${H - 6}" text-anchor="${i === 0 ? 'start' : i === n - 1 ? 'end' : 'middle'}">${s}</text>`; prev = s; }
+  if (!mini) for (let i = 0; i < n; i++) { const s = dfmt(new Date(t0 + (t1 - t0) * i / (n - 1)).toISOString().slice(0, 10), long ? { month: 'short', year: 'numeric' } : { month: 'short', day: 'numeric' }); if (s !== prev) g += `<text x="${L + (W - L - R) * i / (n - 1)}" y="${H - 6}" text-anchor="${i === 0 ? 'start' : i === n - 1 ? 'end' : 'middle'}">${s}</text>`; prev = s; }
   const path = s => { let on = false; return s.v.map((v, i) => has(v) ? `${on ? 'L' : (on = true, 'M')}${x(i).toFixed(1)} ${y(v).toFixed(1)}` : '').join(''); };
   const zero = y(Math.max(lo, Math.min(hi, isP ? 0 : lo)));
   let marks = live[0].fill ? `<path d="${path(live[0])}L${x(t.length - 1)} ${zero}L${x(live[0].v.findIndex(has))} ${zero}Z" fill="${live[0].c}" opacity=".11"/>` : '';
@@ -728,7 +701,7 @@ function paint(id) {
   const show = i => {
     at = i; const cx = x(i); cross.setAttribute('visibility', 'visible'); cross.firstChild.setAttribute('x1', cx); cross.firstChild.setAttribute('x2', cx);
     live.forEach((s, k) => { const c = cross.children[k + 1]; c.setAttribute('cx', cx); c.setAttribute('cy', has(s.v[i]) ? y(s.v[i]) : -99); });
-    tip.innerHTML = nice(days[i].date) + live.map(s => `<br>${esc(s.n)} <b>${f(s.v[i])}</b>`).join(''); tip.hidden = false;
+    tip.innerHTML = nice(days[i].date) + live.map(s => `<br>${esc(s.n)} <b>${f(s.v[i])}</b>${s.px ? ` at ${px(s.px[i])}` : ''}`).join(''); tip.hidden = false;
     const w = tip.offsetWidth; tip.style.left = Math.max(0, cx + 12 + w > W ? cx - w - 12 : cx + 12) + 'px';
   };
   const hide = () => { cross.setAttribute('visibility', 'hidden'); tip.hidden = true; };
@@ -831,25 +804,24 @@ const PAGES = {
   } }
 };
 const px = v => v < 1 ? usdPx.format(v) : money(v);
-function kindOf(h) {
-  if (RATINGS_FIRMS.includes(h.s)) return 'ratings';
-  return SECTORS[h.sector].cards;
-}
-function cardMetrics(h) {
-  const list = CARD_METRICS[kindOf(h)], m = facts[h.s]?.m; if (!list) return '';
-  return `<dl class="facts">${list.map(k => { if (k === 'peOrSales') k = m && !has(METRICS.pe.get(m)) && has(METRICS.sales.get(m)) ? 'sales' : 'pe'; const M = METRICS[k], v = k === 'return1y' ? h.r1y : m && M.get(m); return `<div><dt>${M.n}${q(M.t, M.n)}</dt><dd>${has(v) ? M.f(v) : '–'}</dd></div>`; }).join('')}</dl>`;
-}
 function sectorPage(k) {
   const S = SECTORS[k], crumb = `Sectors / ${esc(S.name)}`, t = G.team[k];
   if (!t || !t.held.length) return head(esc(S.name), '', crumb) + notices() + `<section class="card">${empty(`Nothing is held in ${esc(S.name)} right now. Buy trades appear here by ticker, and you can move a ticker between sectors with Edit on the Holdings page.`, '<button class="primary" data-act="add">Add trade</button>')}</section>`;
   const ok = t.syms.some(s => hist[s]), y = sl(t.days, 'YTD').at(-1), d = ok ? sl(t.days, cfg.period) : [], fund = S.funds.join(' + ');
   const months = {}; earnings(t.held).forEach(x => (months[x.e.date.slice(0, 7)] ||= []).push(x)); const nw = newsFor(t.held).slice(0, 6);
+  // Each card's chart covers the period picked at the top: the stock and the sector fund, both from 0%.
+  const from = cutFor(cfg.period, today()) || G.from;
+  setTimeout(() => t.held.forEach((h, i) => {
+    const H = hist[h.s]; if (!H) return; let k = H.d.findLastIndex(x => x <= from); if (k < 0) k = 0;
+    const days = H.d.slice(k).map(date => ({ date })), c = H.c.slice(k);
+    lineChart('c' + i, days, [{ n: h.s, c: '#5E7A38', fill: true, v: c.map(v => (v / c[0] - 1) * 100), px: c }, { n: fund, c: '#4E708D', dash: '6 4', v: alongside(days, hist[S.funds[0]]) }], '%');
+  }));
   setTimeout(() => lineChart('team', d, [mine(d, `${S.name} holdings`), { ...spx(d), n: S.funds.length > 1 ? `${fund} mix` : fund }], '%'));
   return head(esc(S.name), period(), crumb) + notices() + `<div class="stack"><section class="hero band">${[['Share of portfolio', t.w.toFixed(1) + '%', '', 'How much of the whole portfolio is in this sector.'], ['Holdings', t.held.length, '', ''], ['YTD return', ok ? signed(y.ret, '%') : '–', ok ? tone(y.ret) : '', `Return of these holdings since January 1, or since the first purchase in this sector if that was later. ${T.ret}`], ['vs. benchmark', ok && has(y.bret) ? signed(y.ret - y.bret, ' pts') : '–', ok && has(y.bret) ? tone(y.ret - y.bret) : '', `YTD return minus the return of ${fund} over the same dates, in percentage points.`]].map(([n, v, c, tip]) => `<div>${lab(n, tip)}<b class="${c}">${v}</b></div>`).join('')}</section>
     ${chartCard('team', `${esc(S.name)} vs. benchmark`, `${T.ret} The benchmark is ${S.funds.length > 1 ? `an equal mix of ${S.funds.join(', ')}, rebalanced daily` : fund + (k === 'other' ? ', an S&P 500 fund' : ', a fund that holds the S&P 500 companies in this sector')}.`)}
     <div class="g2"><section class="card"><div class="ch"><h2>Earnings calendar</h2></div>${Object.keys(months).length ? Object.entries(months).map(([m, xs]) => `<div class="lab" style="margin-top:8px">${dfmt(m + '-01', { month: 'long', year: 'numeric' })}</div><ul class="rows">${xs.map(earnRow).join('')}</ul>`).join('') : earnEmpty()}</section><section class="card"><div class="ch"><h2>News</h2></div>${nw.length ? `<ul class="rows news">${nw.map(newsRow).join('')}</ul>` : newsEmpty()}</section></div>
-    <div class="hcards">${t.held.map(h => `<article class="card hcard"><div class="top"><div><span class="tk">${esc(h.s)}</span>${h.industry ? ` <span class="tag">${esc(h.industry)}</span>` : ''}<div class="small muted">${esc(h.name)}</div></div><div style="text-align:right"><b>${h.known ? px(h.px) : '–'}</b><div>${chip(h.r1y)}</div></div></div>${spark((hist[h.s]?.c || []).slice(-252), '#5E7A38', true)}
-      <dl class="facts"><div><dt>Weight${q(T.weight, 'Weight')}</dt><dd>${h.w.toFixed(1)}%</dd></div><div><dt>Gain on cost</dt><dd>${chip(h.gainPct)}</dd></div><div><dt>Next earnings</dt><dd>${facts[h.s]?.earn && facts[h.s].earn.date >= today() ? `${dfmt(facts[h.s].earn.date, { month: 'short', day: 'numeric' })}` : '–'}</dd></div><div><dt>Covered by</dt><dd>${h.by ? esc(h.by) : '–'}</dd></div></dl>${cardMetrics(h)}<div><button class="link" style="padding-left:0" data-act="info" data-s="${esc(h.s)}" aria-label="Edit details for ${esc(h.s)}">Edit details</button></div></article>`).join('')}</div></div>`;
+    <div class="hcards">${t.held.map((h, i) => `<article class="card hcard"><div class="top"><div><span class="tk">${esc(h.s)}</span>${h.industry ? ` <span class="tag">${esc(h.industry)}</span>` : ''}<div class="small muted">${esc(h.name)}</div></div><div style="text-align:right"><b>${h.known ? px(h.px) : '–'}</b><div class="small muted">${cfg.period === 'All' ? 'Since start' : cfg.period} ${chip(priceReturn(hist[h.s], from))}</div></div></div><div><div class="chart mini" id="c${i}"></div><div class="legend" id="c${i}L"></div></div>
+      <dl class="facts"><div><dt>Weight${q(T.weight, 'Weight')}</dt><dd>${h.w.toFixed(1)}%</dd></div><div><dt>Gain on cost</dt><dd>${chip(h.gainPct)}</dd></div><div><dt>Next earnings</dt><dd>${facts[h.s]?.earn && facts[h.s].earn.date >= today() ? `${dfmt(facts[h.s].earn.date, { month: 'short', day: 'numeric' })}` : '–'}</dd></div><div><dt>Purchased on</dt><dd>${h.bought ? nice(h.bought) : '–'}</dd></div></dl><div><button class="link" style="padding-left:0" data-act="info" data-s="${esc(h.s)}" aria-label="Edit details for ${esc(h.s)}">Edit details</button></div></article>`).join('')}</div></div>`;
 }
 const route = () => { const h = location.hash.slice(1); return PAGES[h] || SECTORS[h] ? h : 'overview'; };
 function render() {
@@ -903,7 +875,7 @@ $('tradeForm').onsubmit = e => {
 $('infoForm').onsubmit = e => {
   e.preventDefault(); const raw = $('iPrice').value.trim(), v = parseNum(raw);
   if (!hist[infoSym]) { if (raw && !(v > 0)) { $('infoMsg').textContent = 'Enter a price above 0, or leave it blank.'; return; } if (raw) manual[infoSym] = { date: today(), price: v }; else delete manual[infoSym]; store.set('manual', manual); }
-  meta[infoSym] = { sector: $('iSector').value, by: $('iBy').value.trim() }; store.set('meta', meta); $('infoDlg').close(); changed(); updateAll(false);
+  meta[infoSym] = { sector: $('iSector').value }; store.set('meta', meta); $('infoDlg').close(); changed(); updateAll(false);
 };
 $('setForm').onsubmit = e => {
   e.preventDefault(); const rf = parseNum($('sRf').value.replace('%', '')); if (!(rf >= 0 && rf < 50)) { $('setMsg').textContent = 'Enter a risk-free rate, such as 4.3.'; return; }
@@ -926,7 +898,7 @@ const ACT = {
   settings() { $('keyBox').hidden = $('fileBtns').hidden = !!PUB; $('pubNote').hidden = !PUB; $('sName').value = cfg.name; $('sKey').value = cfg.key; $('sFin').value = cfg.fin; $('sRf').value = cfg.rf; $('sCash').value = acct ? acct.amount : ''; $('sStart').value = acct ? acct.date : ''; $('sStart').max = today(); $('setMsg').textContent = ''; $('setDlg').showModal(); },
   info(b) {
     infoSym = b.dataset.s; $('infoTitle').textContent = `${infoSym} details`; $('iSector').innerHTML = Object.entries(SECTORS).map(([k, s]) => `<option value="${k}">${esc(s.name)}</option>`).join(''); $('iSector').value = sectorOf(infoSym);
-    $('iBy').value = meta[infoSym]?.by || ''; $('iPriceWrap').hidden = !!hist[infoSym]; $('iPrice').value = manual[infoSym]?.price || ''; $('infoMsg').textContent = ''; $('infoDlg').showModal();
+    $('iPriceWrap').hidden = !!hist[infoSym]; $('iPrice').value = manual[infoSym]?.price || ''; $('infoMsg').textContent = ''; $('infoDlg').showModal();
   },
   import: () => $('csvFile').click(), restore: () => $('jsonFile').click(),
   export: () => download(`trades-${today()}.csv`, toCSV(trades), 'text/csv'),
@@ -970,7 +942,7 @@ let wide = 0; new ResizeObserver(() => { const w = $('page').clientWidth; if (w 
 function readPortfolio(j) {
   const ts = j.trades.map(t => makeTrade(t, today())), A = j.account && +j.account.amount > 0 && parseDate(j.account.date || '') ? { date: parseDate(j.account.date), amount: +j.account.amount } : null, bad = checkTrades(ts, A); if (bad) throw Error(bad);
   const M = {}, FO = {}, MP = {};
-  for (const [s, v] of Object.entries(j.meta || {})) if (SYM_RE.test(s)) M[s] = { sector: SECTORS[v?.sector] ? v.sector : '', by: String(v?.by || '').slice(0, 60) };
+  for (const [s, v] of Object.entries(j.meta || {})) if (SYM_RE.test(s)) M[s] = { sector: SECTORS[v?.sector] ? v.sector : '' };
   for (const k in SECTORS) if (j.focus?.[k]) FO[k] = { title: String(j.focus[k].title || '').slice(0, 80), text: String(j.focus[k].text || '').slice(0, 240) };
   for (const [s, v] of Object.entries(j.manual || {})) if (SYM_RE.test(s) && v?.price > 0 && parseDate(v.date)) MP[s] = { date: parseDate(v.date), price: +v.price };
   return { ts, A, M, FO, MP };
