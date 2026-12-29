@@ -9,7 +9,7 @@
  "meta": {},
  "focus": {},
  "manual": {},
- "editId": "15764bcfd2c45407",
+ "editId": "1224745667c4d4c9",
  "trades": [
   {"type": "buy", "sym": "CRM", "date": "2026-01-01", "shares": 10, "price": 264.91},
   {"type": "buy", "sym": "NVDA", "date": "2026-01-01", "shares": 34, "price": 186.5},
@@ -51,6 +51,7 @@
   {"type": "buy", "sym": "ISRG", "date": "2026-12-28", "shares": 2, "price": 436.4},
   {"type": "buy", "sym": "CEG", "date": "2026-12-28", "shares": 5, "price": 275.06},
   {"type": "buy", "sym": "NEE", "date": "2026-12-28", "shares": 15, "price": 84.14},
+  {"type": "buy", "sym": "ASML", "date": "2026-12-28", "shares": 1, "price": 1402.11},
   {"type": "sell", "sym": "TMUS", "date": "2026-12-28", "shares": 9, "price": 171.25},
   {"type": "sell", "sym": "ULTA", "date": "2026-12-28", "shares": 3, "price": 604.03},
   {"type": "sell", "sym": "INGR", "date": "2026-12-28", "shares": 16, "price": 87.47},
