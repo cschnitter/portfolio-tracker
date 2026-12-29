@@ -9,7 +9,7 @@
  "meta": {},
  "focus": {},
  "manual": {},
- "editId": "c65472dd831112d9",
+ "editId": "ad8272ccf267e991",
  "trades": [
   {"type": "buy", "sym": "CRM", "date": "2026-01-01", "shares": 10, "price": 264.91},
   {"type": "buy", "sym": "NVDA", "date": "2026-01-01", "shares": 34, "price": 186.5},
@@ -47,6 +47,7 @@
   {"type": "buy", "sym": "ALNY", "date": "2026-11-06", "shares": 11, "price": 155.94},
   {"type": "buy", "sym": "TEM", "date": "2026-11-06", "shares": 22, "price": 76.05},
   {"type": "buy", "sym": "GEV", "date": "2026-11-06", "shares": 4, "price": 774.11},
-  {"type": "buy", "sym": "CEG", "date": "2026-11-06", "shares": 10, "price": 249.95}
+  {"type": "buy", "sym": "CEG", "date": "2026-11-06", "shares": 10, "price": 249.95},
+  {"type": "sell", "sym": "TMUS", "date": "2026-12-28", "shares": 9, "price": 171.25}
  ]
 }
