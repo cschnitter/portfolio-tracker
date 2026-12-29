@@ -16,7 +16,7 @@
  },
  "focus": {},
  "manual": {},
- "editId": "c8a56d0d46ba0acc",
+ "editId": "df68b8ce2ef25771",
  "trades": [
   {"type": "buy", "sym": "CRM", "date": "2026-01-01", "shares": 10, "price": 264.91},
   {"type": "buy", "sym": "NVDA", "date": "2026-01-01", "shares": 34, "price": 186.5},
@@ -74,6 +74,7 @@
   {"type": "sell", "sym": "CRWD", "date": "2026-12-28", "shares": 10, "price": 259.26},
   {"type": "sell", "sym": "SN", "date": "2026-12-28", "shares": 4, "price": 248.43},
   {"type": "buy", "sym": "NVDA", "date": "2026-12-29", "shares": 35, "price": 141.85},
-  {"type": "buy", "sym": "JPM", "date": "2026-12-29", "shares": 8, "price": 311.42}
+  {"type": "buy", "sym": "JPM", "date": "2026-12-29", "shares": 8, "price": 311.42},
+  {"type": "buy", "sym": "AAPL", "date": "2026-12-29", "shares": 11, "price": 343.76}
  ]
 }
