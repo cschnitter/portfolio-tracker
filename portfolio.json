@@ -9,7 +9,7 @@
  "meta": {},
  "focus": {},
  "manual": {},
- "editId": "fd296aa9907cdeed",
+ "editId": "1ee973aa78033136",
  "trades": [
   {"type": "buy", "sym": "CRM", "date": "2026-01-01", "shares": 10, "price": 264.91},
   {"type": "buy", "sym": "NVDA", "date": "2026-01-01", "shares": 34, "price": 186.5},
@@ -52,6 +52,8 @@
   {"type": "sell", "sym": "ULTA", "date": "2026-12-28", "shares": 3, "price": 604.03},
   {"type": "sell", "sym": "INGR", "date": "2026-12-28", "shares": 16, "price": 87.47},
   {"type": "sell", "sym": "COR", "date": "2026-12-28", "shares": 5, "price": 365.36},
-  {"type": "sell", "sym": "VRTX", "date": "2026-12-28", "shares": 6, "price": 522.51}
+  {"type": "sell", "sym": "VRTX", "date": "2026-12-28", "shares": 6, "price": 522.51},
+  {"type": "sell", "sym": "CRM", "date": "2026-12-28", "shares": 10, "price": 156},
+  {"type": "sell", "sym": "ADBE", "date": "2026-12-28", "shares": 8, "price": 207.25}
  ]
 }
