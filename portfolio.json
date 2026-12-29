@@ -16,7 +16,7 @@
  },
  "focus": {},
  "manual": {},
- "editId": "77bdb75b1d217bbe",
+ "editId": "763503275fb2083c",
  "trades": [
   {"type": "buy", "sym": "CRM", "date": "2026-01-01", "shares": 10, "price": 264.91},
   {"type": "buy", "sym": "NVDA", "date": "2026-01-01", "shares": 34, "price": 186.5},
@@ -72,6 +72,7 @@
   {"type": "sell", "sym": "IDCC", "date": "2026-12-28", "shares": 5, "price": 265.22},
   {"type": "sell", "sym": "DELL", "date": "2026-12-28", "shares": 15, "price": 357.63},
   {"type": "sell", "sym": "CRWD", "date": "2026-12-28", "shares": 10, "price": 259.26},
-  {"type": "sell", "sym": "SN", "date": "2026-12-28", "shares": 4, "price": 248.43}
+  {"type": "sell", "sym": "SN", "date": "2026-12-28", "shares": 4, "price": 248.43},
+  {"type": "buy", "sym": "NVDA", "date": "2026-12-29", "shares": 35, "price": 141.85}
  ]
 }
