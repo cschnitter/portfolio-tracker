@@ -121,6 +121,7 @@ input, select, textarea { width: 100%; min-height: 40px; border: 1px solid #CBD2
 .band b { display: block; font-size: 1.75rem; line-height: 1.3; font-weight: 700; letter-spacing: -.01em; } .band .up { color: #C6DE9C; } .band .down { color: #F4B8AE; }
 @media (max-width: 620px) { .hero.band { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; } .band b { font-size: 1.4rem; } }
 .chart.mini { height: 96px; } .mini .ctip { top: auto; bottom: calc(100% + 2px); z-index: 5; }
+.wt { display: flex; align-items: center; gap: 12px; margin: 0; padding: 10px 12px; border-radius: 10px; background: #EEF3E7; font-size: .875rem; } .wt b { font-size: 1.375rem; } .wt:empty { display: none; }
 </style>
 </head>
 <body>
@@ -156,6 +157,7 @@ input, select, textarea { width: 100%; min-height: 40px; border: 1px solid #CBD2
       <label><span id="sharesLabel">Number of shares</span><input id="fShares" inputmode="decimal" autocomplete="off"></label>
       <label id="priceWrap">Price per share<input id="fPrice" inputmode="decimal" autocomplete="off" placeholder="$"></label>
     </div>
+    <p class="wt" id="formWt" aria-live="polite"></p>
     <p class="small muted" id="formHint"></p>
     <p class="msg" id="formMsg" role="status"></p>
     <div class="btns"><button type="button" data-act="close">Close</button><button class="primary" id="submit">Add trade</button></div>
@@ -248,6 +250,22 @@ function checkTrades(trades, acct) {
     }
   }
   return '';
+}
+// What share of the portfolio a holding makes up on a trade's date, before and after that trade.
+// The holding is valued at the trade's price, and everything else at its last close on or before that date.
+function weightAfter(trades, hist, manual, acct, t) {
+  const sh = {}, px = {}, f = splitFactor(trades, t.sym, t.date), n = t.shares * f * (t.type === 'sell' ? -1 : 1);
+  for (const o of adjusted(trades)) if (o.date <= t.date) { sh[o.sym] = (sh[o.sym] || 0) + (o.type === 'sell' ? -1 : 1) * o.shares; px[o.sym] = o.price; }
+  let total = acct ? cashDays(trades, acct).filter(([d]) => d <= t.date).at(-1)?.[1] || 0 : 0;
+  for (const s in sh) {
+    if (s === t.sym || sh[s] <= EPS) continue;
+    const m = manual[s]; total += sh[s] * (closeOn(hist[s], t.date) ?? (m && m.date <= t.date ? m.price : px[s]));
+  }
+  const p = t.price / f, had = Math.max(0, sh[t.sym] || 0), has = had + n, before = total + had * p, after = total + has * p - (acct ? n * p : 0);
+  return { had: had / f, before: before > 0 ? had * p / before * 100 : 0, after: after > 0 ? has * p / after * 100 : 0 };
+}
+function closeOn(h, date) {
+  const i = h ? h.d.findLastIndex(d => d <= date) : -1; return i < 0 ? null : h.c[i];
 }
 function applyTrade(pos, t) {
   if (t.type === 'buy') { pos.lots.push({ sh: t.shares, px: t.price }); return; }
@@ -844,7 +862,20 @@ function setType(t) {
   $('formHint').textContent = sp ? 'For a 4-for-1 split enter 4. Enter your older trades exactly as you made them.' : '';
   cashHint();
 }
+// Shows, while a trade is being typed, how much of the portfolio the holding would make up.
+function weightHint() {
+  const el = $('formWt'), date = parseDate($('fDate').value), sym = $('fSym').value.trim().toUpperCase(), n = parseNum($('fShares').value), old = editing ? trades.filter(t => t !== editing) : trades;
+  let price = parseNum($('fPrice').value), est = ''; el.innerHTML = '';
+  if (fType === 'split' || !sym || !(n > 0) || !date || date > today() || (acct && date < acct.date)) return;
+  if (!$('fPrice').value.trim() && hist[sym]) { const c = closeOn(hist[sym], date); if (c) { price = c * splitFactor(old, sym, date); est = ` Uses the last closing price, ${px(price)}, until you enter yours.`; } }
+  if (!(price > 0)) return;
+  const w = weightAfter(old, hist, manual, acct, { type: fType, sym, date, shares: n, price }), pct = v => v > 0 && v < .05 ? 'Under 0.1%' : v.toFixed(1) + '%', when = date === today() ? '' : ` on ${nice(date)}`;
+  if (fType === 'sell' && n > w.had + EPS) { el.textContent = `${w.had > EPS ? `Only ${fmtShares(w.had)}` : 'No'} ${sym} ${w.had === 1 ? 'share' : 'shares'} available to sell${when}.`; return; }
+  if (fType === 'buy' && acct && n * price > spendable(old, acct, date) + .005) { el.textContent = `This order costs ${money(n * price - spendable(old, acct, date))} more than the cash available.`; return; }
+  el.innerHTML = `<b>${pct(w.after)}</b> <span>${esc(sym)}'s share of the portfolio${when} after this trade${editing ? '' : w.had > EPS ? `, ${fType === 'sell' ? 'down' : 'up'} from ${pct(w.before).replace('U', 'u')}` : ' (new holding)'}.${est}</span>`;
+}
 function cashHint() {
+  weightHint();
   if (fType === 'split') return; const el = $('formHint'), d = $('fDate').value; if (!acct || !d) { el.textContent = 'Whole shares only. Any past date works.'; return; }
   const c = spendable(editing ? trades.filter(t => t !== editing) : trades, acct, d), p = parseNum($('fPrice').value), n = parseNum($('fShares').value);
   el.textContent = fType === 'sell' ? 'Whole shares only. The proceeds are added to cash.' : d < acct.date ? `The portfolio starts on ${nice(acct.date)}.` : `Cash available: ${money(c)}.${p > 0 ? ` That buys up to ${fmtShares(Math.floor(c / p + 1e-9))} shares at this price.` : ' Whole shares only.'}${p > 0 && n > 0 ? ` This order: ${money(p * n)}.` : ''}`;
