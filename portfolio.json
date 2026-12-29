@@ -6,10 +6,14 @@
   "date": "2026-01-01",
   "amount": 100000
  },
- "meta": {},
+ "meta": {
+  "SPCX": {
+   "sector": "communication"
+  }
+ },
  "focus": {},
  "manual": {},
- "editId": "688e60b54729666c",
+ "editId": "08e34e333adcc5ce",
  "trades": [
   {"type": "buy", "sym": "CRM", "date": "2026-01-01", "shares": 10, "price": 264.91},
   {"type": "buy", "sym": "NVDA", "date": "2026-01-01", "shares": 34, "price": 186.5},
